@@ -1,0 +1,33 @@
+{
+  "name": "letter",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "信笺 —— 写一封安静的信，封进信封，交给想读的人。",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "type-check": "vue-tsc --noEmit",
+    "worker:dev": "wrangler dev -c worker/wrangler.toml --port 8989 --ip 127.0.0.1",
+    "worker:deploy": "wrangler deploy -c worker/wrangler.toml",
+    "worker:type-check": "tsc -p worker/tsconfig.json --noEmit",
+    "db:migrate:local": "wrangler d1 migrations apply letter-db -c worker/wrangler.toml --local",
+    "db:migrate:remote": "wrangler d1 migrations apply letter-db -c worker/wrangler.toml --remote"
+  },
+  "dependencies": {
+    "pinia": "^4.1.1",
+    "vue": "^3.5.48",
+    "vue-router": "^5.7.6"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^24.0.0",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "sass": "^1.109.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4",
+    "vue-tsc": "^3.4.3",
+    "wrangler": "^4.176.0"
+  }
+}

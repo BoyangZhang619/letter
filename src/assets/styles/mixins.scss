@@ -1,0 +1,131 @@
+@use 'sass:map';
+
+// ============================================================
+// 混入 · 方案 B
+// 组件内使用：@use '@/assets/styles/mixins' as *;
+// ============================================================
+
+// 断点：移动优先，一律用 min-width
+$breakpoints: (
+  'sm': 520px,
+  'md': 768px,
+  'lg': 1024px,
+  'xl': 1280px,
+);
+
+@mixin respond-from($name) {
+  $bp: map.get($breakpoints, $name);
+  @if $bp {
+    @media (min-width: $bp) {
+      @content;
+    }
+  } @else {
+    @error '未知断点 `#{$name}`，可选：#{map.keys($breakpoints)}';
+  }
+}
+
+@mixin respond-until($name) {
+  $bp: map.get($breakpoints, $name);
+  @if $bp {
+    @media (max-width: ($bp - 0.02px)) {
+      @content;
+    }
+  } @else {
+    @error '未知断点 `#{$name}`，可选：#{map.keys($breakpoints)}';
+  }
+}
+
+@mixin reduced-motion {
+  @media (prefers-reduced-motion: reduce) {
+    @content;
+  }
+}
+
+// ---------- 可访问性 ----------
+
+@mixin focus-ring($offset: 3px, $color: var(--accent-seal)) {
+  outline: 2px solid $color;
+  outline-offset: $offset;
+}
+
+@mixin visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+// ---------- 基础控件 ----------
+
+@mixin button-reset {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+// ---------- 纸面与银箔 ----------
+
+// 哑光白卡纸：冷灰折痕描边 + 轻柔叠影 + 上沿受光
+@mixin paper-surface($radius: var(--radius-md)) {
+  background-color: var(--bg-paper);
+  border: 1px solid var(--border-crease);
+  border-radius: $radius;
+  box-shadow:
+    var(--shadow-paper),
+    var(--shadow-emboss);
+}
+
+// 银箔压印细线：一条从透明渐入的冷色金属线
+@mixin foil-line($offset: 0) {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: $offset;
+    right: $offset;
+    bottom: 0;
+    height: 1px;
+    background: var(--foil-rule);
+    pointer-events: none;
+  }
+}
+
+// 信纸横线：等距冷灰细线，行高须为 $line-height 的整数倍
+@mixin ruled-paper($line-height: var(--lh-ruled), $line-color: #EDF1F4) {
+  background-image: linear-gradient(to bottom, transparent calc(100% - 1px), $line-color 0);
+  background-size: 100% $line-height;
+  background-position: 0 0;
+  background-repeat: repeat-y;
+}
+
+// 细格纸（蓝灰工程纸风格）
+@mixin grid-paper($size: 1.5rem, $line-color: rgba(148, 163, 184, 0.16)) {
+  background-image:
+    linear-gradient(to right, $line-color 1px, transparent 1px),
+    linear-gradient(to bottom, $line-color 1px, transparent 1px);
+  background-size: $size $size;
+  background-position: -1px -1px;
+}
+
+// 内嵌邮戳边框：外圈圆角矩形 + 内圈虚线刻度框
+@mixin postmark-frame($radius: var(--radius-md), $color: var(--foil-highlight)) {
+  border: 1.5px solid $color;
+  border-radius: $radius;
+  box-shadow: inset 0 0 0 3px var(--bg-paper), inset 0 0 0 4px rgba(148, 163, 184, 0.45);
+}
+
+@mixin thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--foil-highlight) transparent;
+}

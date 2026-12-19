@@ -1,0 +1,184 @@
+@use './mixins' as *;
+
+// ============================================================
+// 纸面材质与可复用控件
+// 冷调雾霾灰蓝画布 + 极淡颗粒 + 柔和天光
+// ============================================================
+
+$canvas-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.42 0 0 0 0 0.5 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+
+body {
+  background-color: var(--bg-canvas);
+  background-image:
+    $canvas-grain,
+    radial-gradient(ellipse at 50% -12%, rgba(255, 255, 255, 0.92), transparent 58%),
+    radial-gradient(ellipse at 104% 104%, rgba(148, 163, 184, 0.22), transparent 52%),
+    linear-gradient(180deg, #eef1f4 0%, var(--bg-canvas) 46%, #e1e6ea 100%);
+  background-attachment: fixed;
+}
+
+// ---------- 纸面卡片 ----------
+
+.paper-card {
+  @include paper-surface;
+}
+
+// ---------- 银箔细线 ----------
+
+.foil-rule {
+  height: 1px;
+  border: 0;
+  background: var(--foil-rule);
+}
+
+// ---------- 编号 / 邮戳文字 ----------
+
+.letter-code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.18em;
+  color: var(--accent-seal);
+}
+
+// ---------- 文字链接 ----------
+
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--accent-seal);
+  font-size: var(--fs-sm);
+  letter-spacing: 0.06em;
+  text-decoration: underline;
+  text-decoration-color: var(--foil-highlight);
+  text-underline-offset: 0.32em;
+  transition:
+    color var(--dur-fast) var(--ease-soft),
+    text-decoration-color var(--dur-fast) var(--ease-soft);
+
+  &:hover {
+    color: var(--accent-seal-strong);
+    text-decoration-color: var(--accent-seal);
+  }
+}
+
+// ---------- 路由切换过渡（配合 App.vue 的 <Transition name="page">） ----------
+
+.page-enter-active,
+.page-leave-active {
+  transition:
+    opacity var(--dur-normal) var(--ease-soft),
+    transform var(--dur-normal) var(--ease-soft);
+}
+
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+.page-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity var(--dur-fast) var(--ease-soft);
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+// ---------- 按钮 ----------
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.85rem;
+  padding: 0 1.35rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-soft),
+    border-color var(--dur-fast) var(--ease-soft),
+    color var(--dur-fast) var(--ease-soft),
+    box-shadow var(--dur-fast) var(--ease-soft),
+    transform var(--dur-fast) var(--ease-soft);
+
+  &:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: 0.55;
+    transform: none;
+  }
+}
+
+// 普鲁士深蓝印章主按钮
+.btn--primary {
+  color: #ffffff;
+  background-color: var(--accent-seal);
+  border-color: var(--accent-seal-strong);
+  box-shadow:
+    0 10px 22px -14px rgba(51, 78, 104, 0.75),
+    var(--shadow-emboss);
+
+  &:hover:not(:disabled) {
+    background-color: var(--accent-seal-strong);
+  }
+}
+
+// 哑光白卡纸描边按钮
+.btn--ghost {
+  color: var(--ink-primary);
+  background-color: var(--bg-paper);
+  border-color: var(--border-crease);
+  box-shadow: 0 1px 2px rgba(29, 36, 43, 0.04);
+
+  &:hover:not(:disabled) {
+    border-color: var(--foil-highlight);
+    background-color: var(--bg-paper-soft);
+  }
+}
+
+.btn--sm {
+  min-height: 2.35rem;
+  padding: 0 1rem;
+  font-size: var(--fs-xs);
+}
+
+// 小号方形印章按钮（如「拆信」提交）
+.btn--stamp {
+  width: 3.1rem;
+  height: 3.1rem;
+  min-height: 0;
+  padding: 0;
+  flex-direction: column;
+  gap: 0.05rem;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-display);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  letter-spacing: 0.05em;
+  line-height: 1.1;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.22),
+    inset 0 0 0 3.5px var(--accent-seal),
+    0 10px 22px -14px rgba(51, 78, 104, 0.8);
+}

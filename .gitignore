@@ -1,0 +1,25 @@
+# 依赖与构建产物
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.tsbuildinfo
+*.log
+
+# 本地环境变量与密钥
+*.local
+.dev.vars
+.env
+.env.*
+!.env.example
+
+# Cloudflare / Wrangler 本地状态
+.wrangler/
+worker/.wrangler/
+
+# 编辑器与系统文件
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
