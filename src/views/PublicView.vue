@@ -4,6 +4,8 @@ import { RouterLink } from 'vue-router'
 import { listDemoPublicLetters, listPublicLetters } from '@/api/letters'
 import type { PublicLetterSummary } from '@/types/letter'
 import { formatDotDate } from '@/utils/format'
+import EnvelopeOrnament from '@/components/EnvelopeOrnament.vue'
+import { envelopeVariables } from '@/types/envelope'
 import ArrowIcon from '@/components/svg/ArrowIcon.vue'
 import EnvelopeMark from '@/components/svg/EnvelopeMark.vue'
 import LockEmblem from '@/components/svg/LockEmblem.vue'
@@ -112,13 +114,14 @@ function previewLines(preview: string | null): string[] {
         :key="item.letterCode"
         :to="{ name: 'inbox', params: { letterCode: item.letterCode } }"
         class="card"
-        :style="{ '--tilt': cardTilt(item.letterCode) }"
+        :style="[{ '--tilt': cardTilt(item.letterCode) }, envelopeVariables(item.envelopeDesign)]"
         :aria-label="
           item.isEncrypted
             ? `加密信封，${formatDotDate(item.sealedAt)} 封缄`
             : `信封，致 ${item.recipient}，寄自 ${item.sender}，${formatDotDate(item.sealedAt)} 封缄`
         "
       >
+        <EnvelopeOrnament :design="item.envelopeDesign" />
         <!-- 信封折痕底纹 -->
         <svg class="card__creases" viewBox="0 0 360 200" preserveAspectRatio="none" fill="none" aria-hidden="true">
           <path
@@ -302,7 +305,7 @@ function previewLines(preview: string | null): string[] {
   }
 
   &.is-active {
-    color: #ffffff;
+    color: var(--on-accent, #ffffff);
     background-color: var(--accent-seal);
     box-shadow: var(--shadow-emboss);
 
@@ -350,6 +353,7 @@ function previewLines(preview: string | null): string[] {
 .card {
   @include paper-surface;
 
+  background-image: url('../assets/paper-grain.png');
   position: relative;
   display: flex;
   flex-direction: column;
@@ -414,7 +418,7 @@ function previewLines(preview: string | null): string[] {
   transition: transform var(--dur-normal) var(--ease-soft);
 
   &--locked {
-    color: #ffffff;
+    color: var(--on-accent, #ffffff);
     background-color: var(--accent-seal);
     border-color: var(--accent-seal-strong);
   }

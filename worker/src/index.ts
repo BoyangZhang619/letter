@@ -1,3 +1,5 @@
+import { isEnvelopeDesign, type EnvelopeDesign } from '../../src/types/envelope'
+
 /**
  * 信笺 API · Cloudflare Worker
  *
@@ -23,6 +25,7 @@ const EXCERPT_LENGTH = 80
 type LetterStatus = 'draft' | 'sealed'
 
 interface LetterRow {
+  envelope_design: EnvelopeDesign
   letter_code: string
   status: LetterStatus
   is_public: number
@@ -34,6 +37,7 @@ interface LetterRow {
 }
 
 interface LetterMeta {
+  envelopeDesign: EnvelopeDesign
   letterCode: string
   status: LetterStatus
   isPublic: boolean
@@ -54,6 +58,7 @@ interface PublicLetterItem extends LetterMeta {
 }
 
 interface DraftInput {
+  envelopeDesign: EnvelopeDesign
   isPublic: boolean
   hasPassword: boolean
   content: string
@@ -74,6 +79,7 @@ function fail(status: number, error: string, message: string): Response {
 
 function toRecord(row: LetterRow): LetterRecord {
   return {
+    envelopeDesign: row.envelope_design,
     letterCode: row.letter_code,
     status: row.status,
     isPublic: row.is_public === 1,
@@ -159,7 +165,9 @@ function parseDraftInput(body: unknown): DraftInput | string {
   }
   const contentError = validateContent(content, hasPassword)
   if (contentError) return contentError
-  return { isPublic, hasPassword, content }
+  const envelopeDesign = body.envelopeDesign ?? 'vermilion'
+  if (!isEnvelopeDesign(envelopeDesign)) return '请选择有效的信封款式。'
+  return { isPublic, hasPassword, content, envelopeDesign }
 }
 
 // ---------- 各接口 ----------
@@ -217,10 +225,10 @@ async function updateDraft(env: Env, code: string, request: Request): Promise<Re
   const now = new Date().toISOString()
   await env.DB.prepare(
     `UPDATE letters
-        SET is_public = ?, has_password = ?, content = ?, updated_at = ?
+        SET is_public = ?, has_password = ?, content = ?, updated_at = ?, envelope_design = ?
       WHERE letter_code = ? AND status = 'draft'`,
   )
-    .bind(input.isPublic ? 1 : 0, input.hasPassword ? 1 : 0, input.content, now, code)
+    .bind(input.isPublic ? 1 : 0, input.hasPassword ? 1 : 0, input.content, now, input.envelopeDesign, code)
     .run()
 
   return json(
@@ -229,6 +237,7 @@ async function updateDraft(env: Env, code: string, request: Request): Promise<Re
       is_public: input.isPublic ? 1 : 0,
       has_password: input.hasPassword ? 1 : 0,
       content: input.content,
+      envelope_design: input.envelopeDesign,
       updated_at: now,
     }),
   )
@@ -241,16 +250,16 @@ async function sealLetter(env: Env, code: string, request: Request): Promise<Res
   const now = new Date().toISOString()
   // Local drafts already have a code. Publish the first sealed version atomically.
   const result = await env.DB.prepare(
-    `INSERT INTO letters (letter_code, status, is_public, has_password, content, created_at, updated_at, sealed_at)
-     VALUES (?, 'sealed', ?, ?, ?, ?, ?, ?)
+    `INSERT INTO letters (letter_code, status, is_public, has_password, content, created_at, updated_at, sealed_at, envelope_design)
+     VALUES (?, 'sealed', ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(letter_code) DO UPDATE SET
        status = 'sealed', is_public = excluded.is_public, has_password = excluded.has_password,
-       content = excluded.content, updated_at = excluded.updated_at, sealed_at = excluded.sealed_at
+       envelope_design = excluded.envelope_design, content = excluded.content, updated_at = excluded.updated_at, sealed_at = excluded.sealed_at
      WHERE letters.status = 'draft'`,
-  ).bind(code, Number(input.isPublic), Number(input.hasPassword), input.content, now, now, now).run()
+  ).bind(code, Number(input.isPublic), Number(input.hasPassword), input.content, now, now, now, input.envelopeDesign).run()
   const row = await getLetterRow(env, code)
   if (!row) return fail(500, 'internal_error', '封缄未完成，请重试。')
-  if (!result.meta.changes && (row.content !== input.content ||
+  if (!result.meta.changes && (row.envelope_design !== input.envelopeDesign || row.content !== input.content ||
       row.is_public !== Number(input.isPublic) || row.has_password !== Number(input.hasPassword))) {
     return fail(409, 'already_sealed', '这个编号已有一封封缄的信，请按编号查看。')
   }
@@ -274,6 +283,7 @@ async function listPublic(env: Env): Promise<Response> {
 
   const items: PublicLetterItem[] = (results ?? []).map((row) => {
     const meta: LetterMeta = {
+      envelopeDesign: row.envelope_design,
       letterCode: row.letter_code,
       status: row.status,
       isPublic: true,

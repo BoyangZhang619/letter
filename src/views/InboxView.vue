@@ -8,6 +8,8 @@ import { formatDate, formatDotDate } from '@/utils/format'
 import { isValidLetterCode, normalizeLetterCode } from '@/utils/letterCode'
 import { ApiError } from '@/api/client'
 import SharePostcard from '@/components/SharePostcard.vue'
+import EnvelopeOrnament from '@/components/EnvelopeOrnament.vue'
+import { envelopeVariables, getEnvelopeDesign } from '@/types/envelope'
 import MarkdownBody from '@/components/MarkdownBody.vue'
 import ArrowIcon from '@/components/svg/ArrowIcon.vue'
 import EnvelopeMark from '@/components/svg/EnvelopeMark.vue'
@@ -209,6 +211,7 @@ function focusHeading() {
         <section v-if="stage !== 'opened'" class="stage" aria-label="未拆封的信封">
           <div
             class="stage__envelope"
+            :style="envelopeVariables(letter.envelopeDesign)"
             :class="{
               'stage__envelope--opening': stage !== 'closed',
               'stage__envelope--shake': shake,
@@ -217,8 +220,8 @@ function focusHeading() {
           >
             <!-- 后片（信封内里） -->
             <svg class="env__back" viewBox="0 0 360 240" fill="none" aria-hidden="true">
-              <rect x="1.5" y="1.5" width="357" height="237" rx="10" fill="var(--bg-paper-soft)" stroke="var(--border-crease)" stroke-width="1.5" />
-              <rect x="14" y="14" width="332" height="212" rx="6" fill="none" stroke="var(--foil-highlight)" stroke-width="1" opacity="0.4" />
+              <rect x="1.5" y="1.5" width="357" height="237" rx="1" fill="var(--bg-paper-soft)" stroke="var(--border-crease)" stroke-width="1.5" />
+              <rect x="14" y="14" width="332" height="212" rx="0" fill="none" stroke="var(--foil-highlight)" stroke-width="1" opacity="0.4" />
             </svg>
 
             <!-- 信纸：开启动时抽出 -->
@@ -244,13 +247,15 @@ function focusHeading() {
                   <stop offset="1" stop-color="var(--foil-bright)" />
                 </linearGradient>
               </defs>
-              <rect x="1.5" y="1.5" width="357" height="237" rx="10" fill="var(--bg-paper)" stroke="var(--border-crease)" stroke-width="1.5" />
-              <rect x="13" y="13" width="334" height="214" rx="6" stroke="url(#inbox-foil)" stroke-width="1.4" opacity="0.9" />
+              <rect x="1.5" y="1.5" width="357" height="237" rx="1" fill="var(--bg-paper)" stroke="var(--border-crease)" stroke-width="1.5" />
+              <rect x="13" y="13" width="334" height="214" rx="0" stroke="url(#inbox-foil)" stroke-width="1.4" opacity="0.9" />
               <path d="M12 230 180 128l168 102" stroke="var(--border-crease)" stroke-width="1.5" stroke-linejoin="round" />
               <path d="M36 202h108" stroke="var(--border-crease)" stroke-width="1.2" opacity="0.6" />
               <text class="env-text env-text--recipient" x="42" y="184">致 {{ letter.recipient }}</text>
               <text class="env-text env-text--sender" x="42" y="212">寄自 {{ letter.sender }}</text>
             </svg>
+
+            <EnvelopeOrnament class="env__decoration" :design="letter.envelopeDesign" />
 
             <!-- 封舌 -->
             <svg class="env__flap" viewBox="0 0 360 132" preserveAspectRatio="none" fill="none" aria-hidden="true">
@@ -366,7 +371,8 @@ function focusHeading() {
 
       <!-- 第二段：已展开信纸态 -->
       <Transition name="letter-in">
-        <article v-if="stage === 'opened' && content" class="letter paper-card" aria-label="展开的信纸">
+        <article v-if="stage === 'opened' && content" class="letter paper-card" :style="envelopeVariables(letter.envelopeDesign)" aria-label="展开的信纸">
+          <EnvelopeOrnament class="letter__decoration" :design="letter.envelopeDesign" />
           <header class="letter__head">
             <PostmarkBadge :label="code" caption="OPENED LETTER" :width="172" class="letter__postmark" />
             <div class="letter__badges">
@@ -378,6 +384,7 @@ function focusHeading() {
                 <EnvelopeMark :size="13" />
                 明文信件
               </span>
+              <span class="badge">{{ getEnvelopeDesign(letter.envelopeDesign).name }}</span>
               <span class="badge">{{ letter.isPublic ? '公开投递' : '私密信封' }}</span>
             </div>
           </header>
@@ -406,7 +413,7 @@ function focusHeading() {
           </div>
         </article>
       </Transition>
-      <SharePostcard :code="code" :sealed-at="letter.sealedAt" />
+      <SharePostcard :code="code" :sealed-at="letter.sealedAt" :design="letter.envelopeDesign" />
     </template>
   </div>
 </template>
@@ -488,6 +495,14 @@ function focusHeading() {
   margin: 0;
 }
 
+.env__decoration { z-index: 3; }
+
+.letter {
+  position: relative;
+  overflow: hidden;
+  > :not(.letter__decoration) { position: relative; z-index: 1; }
+}
+
 .env__back {
   inset: 0;
   z-index: 1;
@@ -538,7 +553,7 @@ function focusHeading() {
   transform: translate(-50%, -50%);
   border-radius: 50%;
   border: 2px solid var(--accent-seal-strong);
-  color: #ffffff;
+  color: var(--bg-paper);
   background: var(--accent-seal);
   box-shadow:
     inset 0 -3px 6px rgba(15, 28, 40, 0.35),

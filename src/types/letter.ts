@@ -1,3 +1,5 @@
+import type { EnvelopeDesign } from './envelope'
+
 /** 草稿 / 已封缄 */
 export type LetterStatus = 'draft' | 'sealed'
 
@@ -32,6 +34,7 @@ export interface CipherPayload {
 
 /** Pinia 本地持久化的草稿（密钥不包含在内，永不落盘） */
 export interface LetterDraft {
+  envelopeDesign?: EnvelopeDesign
   letterCode: string
   recipient: string
   body: string
@@ -47,6 +50,7 @@ export interface LetterDraft {
 
 /** 服务端 / 演示样张中的一封信（Worker 联调契约） */
 export interface LetterRecord {
+  envelopeDesign?: EnvelopeDesign
   letterCode: string
   status: LetterStatus
   /** 仅控制是否出现在 /public，不影响 /inbox/:letterCode 访问 */
@@ -65,6 +69,7 @@ export interface LetterRecord {
 
 /** 公共信箱列表项：加密信不返回预览 */
 export interface PublicLetterSummary {
+  envelopeDesign?: EnvelopeDesign
   letterCode: string
   recipient: string
   sender: string
@@ -76,6 +81,7 @@ export interface PublicLetterSummary {
 
 /** 暂存 / 封缄时提交给 Worker 的载荷 */
 export interface LetterDraftPayload {
+  envelopeDesign?: EnvelopeDesign
   isPublic: boolean
   hasPassword: boolean
   content: string

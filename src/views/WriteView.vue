@@ -4,6 +4,8 @@ import { RouterLink, useRouter } from 'vue-router'
 import { useLetterStore } from '@/stores/letterStore'
 import { ApiError } from '@/api/client'
 import { sealLetter } from '@/api/letters'
+import EnvelopeDesigner from '@/components/EnvelopeDesigner.vue'
+import { isEnvelopeDesign, type EnvelopeDesign } from '@/types/envelope'
 import MarkdownBody from '@/components/MarkdownBody.vue'
 import type { LetterContent, LetterFormat, LetterDraftPayload } from '@/types/letter'
 import { CryptoError, encryptText } from '@/utils/crypto'
@@ -29,6 +31,8 @@ const format = ref<LetterFormat>('plain')
 const signature = ref('')
 const date = ref(formatToday())
 const isPublic = ref(false)
+const envelopeDesign = ref<EnvelopeDesign>('vermilion')
+const designerOpen = ref(false)
 const isEncrypted = ref(false)
 
 /**
@@ -70,6 +74,7 @@ onMounted(() => {
   } catch { /* A blocked store still permits retries in memory. */ }
   const draft = pending.value ? store.getDraft(pending.value.code) : store.ensureActiveDraft()
   if (draft) {
+    envelopeDesign.value = isEnvelopeDesign(draft.envelopeDesign) ? draft.envelopeDesign : 'vermilion'
     recipient.value = draft.recipient
     body.value = draft.body
     format.value = draft.format === 'markdown' ? 'markdown' : 'plain'
@@ -106,6 +111,7 @@ function syncDraft() {
   if (!draft) return
   // 与草稿一致（例如刚完成恢复）时不写入，避免无谓刷新修改时间
   if (
+    (draft.envelopeDesign ?? 'vermilion') === envelopeDesign.value &&
     draft.recipient === recipient.value &&
     draft.body === body.value &&
     (draft.format ?? 'plain') === format.value &&
@@ -118,6 +124,7 @@ function syncDraft() {
   }
 
   store.updateActiveDraft({
+    envelopeDesign: envelopeDesign.value,
     recipient: recipient.value,
     body: body.value,
     format: format.value,
@@ -131,7 +138,7 @@ function syncDraft() {
   void nextTick(autoGrow)
 }
 
-watch([recipient, body, format, signature, date, isPublic, isEncrypted], syncDraft)
+watch([recipient, body, format, signature, date, isPublic, isEncrypted, envelopeDesign], syncDraft)
 
 // ---------- 顶部状态栏操作 ----------
 
@@ -169,7 +176,12 @@ async function sendPending() {
   await router.push({ name: 'inbox', params: { letterCode: attempt.code } })
 }
 
-async function handleSeal() {
+function confirmDesign(design: EnvelopeDesign) {
+  envelopeDesign.value = design
+  void handleSeal(true)
+}
+
+async function handleSeal(confirmed = false) {
   if (sealing.value) return
   formError.value = ''
   sealNotice.value = ''
@@ -183,6 +195,11 @@ async function handleSeal() {
     return
   }
 
+  if (!pending.value && !confirmed) {
+    designerOpen.value = true
+    return
+  }
+  designerOpen.value = false
   sealing.value = true
   try {
     if (pending.value) {
@@ -207,7 +224,15 @@ async function handleSeal() {
     const payload = protect
       ? JSON.stringify(await encryptText(serialized, encryptionKey.value))
       : serialized
-    pending.value = { code: letterCode, payload: { isPublic: publish, hasPassword: protect, content: payload } }
+    pending.value = {
+      code: letterCode,
+      payload: {
+        isPublic: publish,
+        hasPassword: protect,
+        content: payload,
+        envelopeDesign: envelopeDesign.value,
+      },
+    }
     try {
       sessionStorage.setItem(pendingKey, JSON.stringify(pending.value))
     } catch {
@@ -410,7 +435,7 @@ async function handleSeal() {
             type="button"
             class="btn btn--primary dock__seal"
             :disabled="sealing"
-            @click="handleSeal"
+            @click="handleSeal()"
           >
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="9.5" r="5.5" />
@@ -422,6 +447,9 @@ async function handleSeal() {
         </div>
       </section>
     </main>
+    <EnvelopeDesigner v-if="designerOpen" :selected="envelopeDesign" :recipient="recipient"
+      @close="designerOpen = false"
+      @confirm="confirmDesign" />
   </div>
 </template>
 

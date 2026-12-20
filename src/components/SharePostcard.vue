@@ -2,9 +2,10 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import riverPrint from '@/assets/river-print.webp'
+import { getEnvelopeDesign } from '@/types/envelope'
 import { formatDotDate } from '@/utils/format'
 
-const props = defineProps<{ code: string; sealedAt: string | null }>()
+const props = defineProps<{ code: string; sealedAt: string | null; design?: string }>()
 const router = useRouter()
 const busy = ref(false)
 const error = ref('')
@@ -29,17 +30,18 @@ async function download() {
     canvas.height = 720
     const ctx = canvas.getContext('2d')
     if (!ctx) throw new Error()
-    ctx.fillStyle = '#f6f1e4'
+    const design = getEnvelopeDesign(props.design)
+    ctx.fillStyle = design.paper
     ctx.fillRect(0, 0, 1080, 720)
-    ctx.strokeStyle = '#87836f'
+    ctx.strokeStyle = design.line
     ctx.strokeRect(25.5, 25.5, 1029, 669)
     ctx.strokeRect(32.5, 32.5, 1015, 655)
     ctx.drawImage(art, 0, 0, art.width, art.height, 64, 126, 570, 400)
     ctx.strokeRect(63.5, 125.5, 571, 401)
-    ctx.fillStyle = '#903e2d'
+    ctx.fillStyle = design.accent
     ctx.font = 'bold 40px "Songti SC", SimSun, serif'
     ctx.fillText('信 笺', 64, 90)
-    ctx.fillStyle = '#364338'
+    ctx.fillStyle = design.ink
     ctx.font = '26px "Songti SC", SimSun, serif'
     ctx.fillText('扫码拆信', 720, 135)
     const count = qr.getModuleCount()
@@ -56,6 +58,7 @@ async function download() {
         if (qr.isDark(row, col)) ctx.fillRect(left + (col + 4) * cell, top + (row + 4) * cell, cell, cell)
       }
     }
+    ctx.fillStyle = design.ink
     ctx.font = '26px monospace'
     ctx.textAlign = 'center'
     ctx.fillText(props.code, 841, 508)

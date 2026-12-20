@@ -48,6 +48,12 @@ def start(stack, args, env, url):
 def verify(browser, origin, temp):
     page = browser.new_page(reduced_motion="reduce")
     page.goto(origin)
+    legacy_payload = {"isPublic": False, "hasPassword": False,
+                      "content": '{"title":"旧信","body":"默认款式兼容"}'}
+    legacy_url = origin + "/api/letters/123456789B/seal"
+    assert page.request.post(legacy_url, data=legacy_payload).json()["envelopeDesign"] == "vermilion"
+    invalid = {**legacy_payload, "envelopeDesign": "unknown"}
+    assert page.request.post(origin + "/api/letters/123456789C/seal", data=invalid).status == 400
     legacy = {"letterCode": "123456789A", "status": "draft", "isEncrypted": True,
               "isPublic": False, "body": "旧版加密草稿", "recipient": "", "signature": "",
               "date": "", "updatedAt": "2026-01-01T00:00:00Z"}
@@ -83,6 +89,20 @@ def verify(browser, origin, temp):
                 route.abort()
             page.route("**/seal", lose_response, times=1)
         page.locator(".dock__seal").click()
+        designer = page.get_by_role("dialog")
+        expect(designer).to_be_visible()
+        expect(designer.get_by_role("radio")).to_have_count(6)
+        design = "nocturne" if encrypted else "herbarium"
+        designer.locator('input[value="' + design + '"]').check()
+        # Native dialog traps focus and Escape returns to the editor.
+        page.keyboard.press("Escape")
+        expect(designer).to_have_count(0)
+        page.locator(".dock__seal").click()
+        designer.locator('input[value="' + design + '"]').check()
+        for width in (390, 1440):
+            page.set_viewport_size({"width": width, "height": 960})
+            assert designer.evaluate("el => el.scrollWidth <= el.clientWidth")
+        designer.get_by_role("button", name="确认款式并封缄").click()
         if encrypted:
             expect(page.get_by_role("alert")).to_contain_text("尚未确认")
             for text in [body, "test-postcard", "落款测试"]:
@@ -90,6 +110,13 @@ def verify(browser, origin, temp):
             page.reload()
             page.get_by_role("button", name="重试并确认封缄").click()
         page.wait_for_url("**/inbox/**")
+        saved = page.request.get(page.url.replace("/inbox/", "/api/letters/")).json()
+        assert saved["envelopeDesign"] == design
+        changed = {"content": saved["content"], "isPublic": True, "hasPassword": encrypted,
+                   "envelopeDesign": "garnet"}
+        assert page.request.post(page.url.replace("/inbox/", "/api/letters/") + "/seal", data=changed).status == 409
+        expected_paper = "rgb(37, 55, 72)" if encrypted else "rgb(231, 236, 223)"
+        assert page.locator(".stage__envelope").evaluate("el => getComputedStyle(el).getPropertyValue('--bg-paper').trim()") == ("#253748" if encrypted else "#e7ecdf")
         with page.expect_download() as dl:
             page.get_by_role("button", name="导出二维码明信片").click()
         image = str(Path(temp) / "share.png")
@@ -104,12 +131,17 @@ def verify(browser, origin, temp):
         else:
             reader.get_by_role("button", name="拆封阅读").click()
         expect(reader.locator(".markdown-body strong")).to_have_text("江上来信")
+        expect(reader.locator(".letter")).to_have_css("background-color", expected_paper)
+        reader.reload()
+        expect(reader.locator(".stage__envelope .envelope-ornament")).to_have_count(1)
         reader.close()
     page.goto(origin + "/public")
     expect(page.locator(".grid .card")).to_have_count(2)
     expect(page.locator(".grid")).to_contain_text("寄自 落款测试")
+    expect(page.locator(".grid .envelope-ornament")).to_have_count(2)
     assert page.locator(".samples li").count() > 0
     summaries = page.request.get(origin + "/api/public").json()
+    assert {item["envelopeDesign"] for item in summaries} == {"herbarium", "nocturne"}
     hidden = next(item for item in summaries if item["hasPassword"])
     assert all(hidden[key] is None for key in ("title", "sender", "excerpt"))
     page.goto(origin + "/write")

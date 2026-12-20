@@ -133,7 +133,7 @@ body {
 
 // 印色主按钮
 .btn--primary {
-  color: #ffffff;
+  color: var(--on-accent, #ffffff);
   background-color: var(--accent-seal);
   border-color: var(--accent-seal-strong);
   box-shadow: none;
