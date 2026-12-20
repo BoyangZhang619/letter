@@ -12,7 +12,6 @@ import WaxSeal from '@/components/WaxSeal.vue'
 import EnvelopeOrnament from '@/components/EnvelopeOrnament.vue'
 import { envelopeVariables, getEnvelopeDesign } from '@/types/envelope'
 import MarkdownBody from '@/components/MarkdownBody.vue'
-import ArrowIcon from '@/components/svg/ArrowIcon.vue'
 import EnvelopeMark from '@/components/svg/EnvelopeMark.vue'
 import LockEmblem from '@/components/svg/LockEmblem.vue'
 import PostmarkBadge from '@/components/svg/PostmarkBadge.vue'
@@ -36,6 +35,17 @@ const stage = ref<Stage>('closed')
 const content = ref<LetterContent | null>(null)
 
 const keyInput = ref('')
+const keyNote = ref<HTMLDialogElement>()
+function pressSeal() {
+  if (stage.value !== 'closed') return
+  if (isEncrypted.value) keyNote.value?.showModal()
+  else startOpening()
+}
+function clearNote() {
+  keyInput.value = ''
+  showKey.value = false
+  decryptError.value = ''
+}
 const showKey = ref(false)
 const decrypting = ref(false)
 const decryptError = ref('')
@@ -113,7 +123,8 @@ async function verifyAndOpen() {
       throw new CryptoError('MALFORMED', '解密成功，但信件内容格式异常。')
     }
     content.value = parsed
-    keyInput.value = ''
+    keyNote.value?.close()
+    clearNote()
     startOpening()
   } catch (error) {
     if (error instanceof CryptoError) {
@@ -174,16 +185,18 @@ function focusHeading() {
 
 <template>
   <div class="inbox">
-    <div class="inbox__bar">
-      <RouterLink to="/" class="text-link">
-        <ArrowIcon direction="left" :size="16" />
-        回到首页
-      </RouterLink>
-      <RouterLink to="/public" class="text-link">
-        公共信箱
-        <ArrowIcon :size="15" />
-      </RouterLink>
-    </div>
+    <button class="quill" type="button" popovertarget="inbox-actions" aria-label="信封选项" title="信封选项">
+      <svg viewBox="0 0 48 48" width="38" height="38" fill="none" aria-hidden="true">
+        <path d="M9 38C10 23 19 8 39 4C39 12 36 18 32 22L26 24L29 24Q22 34 9 38Z" fill="currentColor" opacity=".86"/>
+        <path d="M6 44Q18 23 36 8" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M12 34L34 11M18 27l1-7m5 1 7-3m-9 6 1-9m-7 16 8-3" stroke="var(--bg-paper)" stroke-width=".85"/>
+      </svg>
+    </button>
+    <nav id="inbox-actions" popover class="inbox-actions" aria-label="信封选项">
+      <RouterLink to="/">回到首页</RouterLink>
+      <RouterLink to="/public">公共信箱</RouterLink>
+      <SharePostcard v-if="letter" :code="code" :sealed-at="letter.sealedAt" :design="letter.envelopeDesign" :finish="letter.finish" />
+    </nav>
 
     <!-- 编号无效 / 演示样张中不存在 -->
     <p v-if="loading" role="status">正在取信……</p>
@@ -271,7 +284,10 @@ function focusHeading() {
             </svg>
 
             <!-- 印章：加密信封显示锁孔纹章，明文信封显示普鲁士蓝火漆星徽 -->
-            <WaxSeal class="env__seal" :encrypted="isEncrypted" :finish="letter.finish" />
+            <button type="button" class="env__seal" :disabled="stage !== 'closed'" @click="pressSeal"
+              :aria-label="isEncrypted ? '输入密钥拆信' : '拆封阅读'" title="点击蜡印拆信">
+              <WaxSeal :encrypted="isEncrypted" :finish="letter.finish" />
+            </button>
 
             <!-- 时间邮戳 -->
             <PostmarkBadge
@@ -282,26 +298,17 @@ function focusHeading() {
             />
           </div>
 
-          <!-- 拆封 / 解密操作面板 -->
-          <div class="stage__panel paper-card">
-            <!-- 加密信件：先输入密钥本地验证 -->
-            <template v-if="isEncrypted && !content">
-              <div class="stage__panel-head">
-                <span class="stage__lock" aria-hidden="true"><LockEmblem :size="20" /></span>
-                <div>
-                  <h1 class="stage__heading">这封信已加密封存</h1>
-                  <p class="stage__meta">
-                    信封编号 <code class="letter-code">{{ code }}</code> · 封缄于 {{ formatDate(letter.sealedAt) }}
-                  </p>
-                </div>
-              </div>
-
+          <dialog v-if="isEncrypted" ref="keyNote" class="key-note" aria-labelledby="key-note-title"
+            @close="clearNote" @cancel="decrypting && $event.preventDefault()">
+            <header><h2 id="key-note-title">启封密笺</h2>
+              <button type="button" aria-label="收起纸条" :disabled="decrypting" @click="keyNote?.close()">×</button>
+            </header>
               <form class="key-form" novalidate @submit.prevent="verifyAndOpen">
                 <label class="key-form__label" for="inbox-key">解密密钥</label>
                 <div class="key-form__row">
                   <div class="key-form__box">
                     <input
-                      id="inbox-key"
+                      autofocus id="inbox-key"
                       v-model="keyInput"
                       class="key-form__input"
                       :type="showKey ? 'text' : 'password'"
@@ -342,25 +349,7 @@ function focusHeading() {
                   <template v-if="demoKey">演示样张密钥：<code>{{ demoKey }}</code></template>
                 </p>
               </form>
-            </template>
-
-            <!-- 明文信件：直接拆封 -->
-            <template v-else>
-              <div class="stage__panel-head">
-                <span class="stage__lock stage__lock--plain" aria-hidden="true"><EnvelopeMark :size="20" /></span>
-                <div>
-                  <h1 class="stage__heading">有一只信封等你拆开</h1>
-                  <p class="stage__meta">
-                    收信人 {{ letter.recipient }} · 寄信人 {{ letter.sender }} · 封缄于 {{ formatDate(letter.sealedAt) }}
-                  </p>
-                </div>
-              </div>
-              <button type="button" class="btn btn--primary stage__open-btn" @click="startOpening">
-                <EnvelopeMark :size="16" />
-                {{ stage === 'opening' ? '正在拆封…' : '拆封阅读' }}
-              </button>
-            </template>
-          </div>
+          </dialog>
         </section>
       </Transition>
 
@@ -408,7 +397,6 @@ function focusHeading() {
           </div>
         </article>
       </Transition>
-      <SharePostcard :code="code" :sealed-at="letter.sealedAt" :design="letter.envelopeDesign" :finish="letter.finish" />
     </template>
   </div>
 </template>
@@ -423,12 +411,17 @@ function focusHeading() {
   padding: var(--space-6) var(--page-gutter) var(--space-9);
 }
 
-.inbox__bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  margin-bottom: var(--space-6);
+.quill {
+  position:fixed; z-index:5; bottom:max(1rem,env(safe-area-inset-bottom)); right:max(1rem,env(safe-area-inset-right));
+  display:grid; place-items:center; width:3.25rem; height:3.25rem; background:var(--bg-paper);
+  color:var(--accent-seal); border:1px solid var(--border-crease); box-shadow:var(--shadow-paper);
+}
+.inbox-actions {
+  position:fixed; inset:auto max(1rem,env(safe-area-inset-right)) calc(max(1rem,env(safe-area-inset-bottom)) + 3.7rem) auto;
+  margin:0; padding:.8rem 1.2rem; background:var(--bg-paper); color:var(--ink-primary);
+  border:3px double var(--border-crease); box-shadow:var(--shadow-paper);
+  a { display:block; padding:.55rem 0; }
+  :deep(.postcard) { margin:.5rem 0 0; padding:.7rem 0 0; }
 }
 
 /* ---------- 空状态 ---------- */
@@ -468,6 +461,8 @@ function focusHeading() {
 /* ---------- 第一段：闭合信封舞台 ---------- */
 
 .stage {
+  min-height:calc(100dvh - var(--space-6) - var(--space-9));
+  justify-content:center;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -537,6 +532,7 @@ function focusHeading() {
 }
 
 .env__seal {
+  padding:0; border:0; background:transparent; cursor:pointer; border-radius:50%;
   position: absolute;
   left: 50%;
   top: 52.5%;
@@ -636,56 +632,16 @@ function focusHeading() {
 
 /* ---------- 操作面板 ---------- */
 
-.stage__panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  width: min(100%, 34rem);
-  padding: var(--space-5);
-  background-color: var(--bg-paper);
-}
-
-.stage__panel-head {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-
-.stage__lock {
-  display: inline-grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 50%;
-  color: #ffffff;
-  background-color: var(--accent-seal);
-
-  &--plain {
-    color: var(--accent-seal);
-    background-color: var(--accent-seal-soft);
-  }
-}
-
-.stage__heading {
-  margin-bottom: 0.25rem;
-  font-size: var(--fs-lg);
-  letter-spacing: 0.06em;
-}
-
-.stage__meta {
-  color: var(--ink-secondary);
-  font-size: var(--fs-xs);
-  line-height: 1.7;
-
-  .letter-code {
-    font-size: var(--fs-xs);
-    letter-spacing: 0.12em;
-  }
-}
-
-.stage__open-btn {
-  align-self: flex-start;
+.key-note {
+  position:fixed; inset:0; margin:auto; width:min(24rem, calc(100% - 2rem));
+  max-height:calc(100dvh - 2rem); overflow:auto; padding:1.3rem;
+  color:var(--ink-primary); background:var(--bg-paper) url('../assets/paper-grain.png');
+  border:1px solid var(--border-crease); border-top:3px double var(--accent-seal);
+  box-shadow:var(--shadow-lifted);
+  &::backdrop { background:#29261d42; }
+  header { display:flex; align-items:center; justify-content:space-between; margin-bottom:.8rem; }
+  h2 { font-size:1.3rem; }
+  header button { border:0; background:transparent; width:44px; height:44px; font-size:1.6rem; }
 }
 
 .key-form {

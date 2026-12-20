@@ -95,6 +95,17 @@ header small { flex:1; font-size:.75rem; color:var(--ink-secondary); }
 textarea,.preview { min-width:0; min-height:0; overflow:auto; border:0; resize:none; padding:clamp(1.4rem,4vw,4rem); }
 textarea { width:100%; height:100%; background:transparent; color:inherit; font:1.2rem/2 var(--font-display); outline-offset:-3px; }
 .markdown textarea { font:1rem/1.95 var(--font-mono); }
+textarea,.preview {
+  --rule-height: 2.4rem;
+  --page-pad: clamp(1.4rem,4vw,4rem);
+  --rule-color: color-mix(in srgb,var(--foil-highlight) 28%,transparent);
+  background-image: url('../assets/paper-grain.png'),
+    linear-gradient(90deg,transparent calc(var(--page-pad) - 0.7rem),#a85c4929 0, #a85c4929 calc(var(--page-pad) - 0.7rem + 1px),transparent 0),
+    repeating-linear-gradient(to bottom, transparent 0 calc(var(--rule-height) - 1px),var(--rule-color) 0 var(--rule-height));
+  background-position: 0 0,0 0,0 calc(var(--page-pad) - .25rem);
+  background-attachment: local;
+}
+.markdown textarea { --rule-height: 1.95rem; }
 .preview { border-left:1px solid var(--border-crease); }
 .preview h3 { font-size:.85rem; color:var(--accent-seal); margin-bottom:1.5rem; }
 .floating { display:none; }

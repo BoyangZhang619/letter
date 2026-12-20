@@ -39,11 +39,24 @@ const finish = ref<EnvelopeFinish>('classic')
 const isEncrypted = ref(false)
 
 /**
- * 本地加密密钥：只存在于本组件内存中。
- * 不写入 Store、不写入 localStorage、不随暂存或封缄请求上传。
+ * 本地加密密钥仅在当前标签页内存中保留。
+ * 不写入浏览器存储，不随暂存或封缄请求上传。
  */
 const encryptionKey = ref('')
-const showKey = ref(false)
+const copiedKey = ref(false)
+watch(isEncrypted, enabled => {
+  copiedKey.value = false
+  if (pending.value) return
+  if (enabled) encryptionKey.value = store.keyForDraft(code.value)
+  else {
+    store.forgetKey(code.value)
+    encryptionKey.value = ''
+  }
+})
+
+async function copyKey() {
+  copiedKey.value = await copyText(encryptionKey.value)
+}
 
 const copied = ref(false)
 const sealing = ref(false)
@@ -188,8 +201,8 @@ async function handleSeal(confirmed = false) {
     formError.value = '信纸还是空的，至少写下几句再封缄吧。'
     return
   }
-  if (!pending.value && isEncrypted.value && encryptionKey.value.length < 4) {
-    formError.value = '开启密钥加密时，请设置至少 4 个字符的密钥。'
+  if (!pending.value && isEncrypted.value && encryptionKey.value.length !== 24) {
+    formError.value = '请重新开启加密以生成拆信密钥。'
     return
   }
 
@@ -286,11 +299,11 @@ async function handleSeal(confirmed = false) {
         <fieldset class="delivery" :disabled="sealing || !!pending"><legend>投递方式</legend>
           <label class="switch"><input type="checkbox" v-model="isPublic"/>公开投递</label>
           <label class="switch"><input type="checkbox" v-model="isEncrypted"/>密钥加密</label>
-          <div v-if="isEncrypted" class="key">
-            <label for="encryption-key">本地密钥</label>
-            <input id="encryption-key" v-model="encryptionKey" :type="showKey ? 'text' : 'password'" autocomplete="new-password" placeholder="至少 4 个字符"/>
-            <button type="button" :aria-pressed="showKey" @click="showKey = !showKey">{{ showKey ? '隐藏' : '显示' }}</button>
-            <small>加密草稿仅在当前会话中保留，刷新或关闭后会丢失。</small>
+          <div v-if="isEncrypted && encryptionKey" class="key">
+            <label for="encryption-key">拆信密钥</label>
+            <input id="encryption-key" :value="encryptionKey" readonly autocomplete="off" spellcheck="false" @focus="($event.target as HTMLInputElement).select()"/>
+            <button type="button" @click="copyKey">{{ copiedKey ? '已复制' : '复制密钥' }}</button>
+            <small>请在封缄前保存这串密钥，另行交给收信人。刷新或关闭页面会清除密钥和未投递的加密草稿。</small>
           </div>
         </fieldset>
         <p v-if="formError" role="alert">{{ formError }}</p><p v-if="sealNotice" role="status">{{ sealNotice }}</p>
@@ -331,6 +344,7 @@ small { color:var(--ink-secondary); font-size:.78rem; }
 .switch { display:inline-flex; align-items:center; padding:.5rem .9rem .5rem 0; gap:.45rem; cursor:pointer; }
 .switch input { accent-color:var(--accent-seal); width:1rem; height:1rem; }
 .key { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:.6rem; margin:.8rem 0; }
+.key input { font: .94rem var(--font-mono); }
 .key button { background:transparent; border:1px solid var(--border-crease); padding:.6rem; }
 .key small { grid-column:1/-1; }
 footer { margin-top:1.2rem; padding-top:1.2rem; border-top:1px dashed var(--foil-highlight); }

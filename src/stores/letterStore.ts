@@ -192,7 +192,24 @@ export const useLetterStore = defineStore('letter', () => {
     if (saveTimer || saveState.value === 'saving') commitSave()
   }
 
+  // Keys live only in this tab's memory, including during in-app draft navigation.
+  const draftKeys = new Map<string, string>()
+
+  function keyForDraft(code: string): string {
+    const existing = draftKeys.get(code)
+    if (existing) return existing
+    const bytes = crypto.getRandomValues(new Uint8Array(18))
+    const key = btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_')
+    draftKeys.set(code, key)
+    return key
+  }
+
+  function forgetKey(code: string) {
+    draftKeys.delete(code)
+  }
+
   function markSealed(code: string) {
+    forgetKey(code)
     delete drafts.value[code]
     if (activeCode.value === code) activeCode.value = null
     try {
@@ -219,5 +236,7 @@ export const useLetterStore = defineStore('letter', () => {
     commitSave,
     flushSave,
     markSealed,
+    keyForDraft,
+    forgetKey,
   }
 })

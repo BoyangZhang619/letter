@@ -112,7 +112,13 @@ def verify(browser, origin, temp):
         page.locator(".switch").nth(0).click()
         if encrypted:
             page.locator(".switch").nth(1).click()
-            page.locator("#encryption-key").fill("test-postcard")
+            key_field = page.locator("#encryption-key")
+            generated_key = key_field.input_value()
+            assert len(generated_key) == 24 and key_field.get_attribute("readonly") is not None
+            page.get_by_role("button", name="暂存离开").click()
+            page.get_by_role("button", name="继续编辑").click()
+            expect(key_field).to_have_value(generated_key)
+            assert generated_key not in page.evaluate("JSON.stringify(localStorage)")
             assert body not in page.evaluate("JSON.stringify(localStorage)")
             def lose_response(route):
                 assert route.fetch().ok
@@ -137,7 +143,7 @@ def verify(browser, origin, temp):
         designer.get_by_role("button", name="确认款式并封缄").click()
         if encrypted:
             expect(page.get_by_role("alert")).to_contain_text("尚未确认")
-            for text in [body, "test-postcard", "落款测试"]:
+            for text in [body, generated_key, "落款测试"]:
                 assert text not in page.evaluate("JSON.stringify(sessionStorage)")
             page.reload()
             page.get_by_role("button", name="重试并确认封缄").click()
@@ -150,6 +156,9 @@ def verify(browser, origin, temp):
         assert page.request.post(page.url.replace("/inbox/", "/api/letters/") + "/seal", data=changed).status == 409
         expected_paper = "rgb(37, 55, 72)" if encrypted else "rgb(231, 236, 223)"
         assert page.locator(".stage__envelope").evaluate("el => getComputedStyle(el).getPropertyValue('--bg-paper').trim()") == ("#253748" if encrypted else "#e7ecdf")
+        expect(page.get_by_role("link", name="回到首页")).to_be_hidden()
+        page.get_by_role("button", name="信封选项").click()
+        expect(page.get_by_role("link", name="公共信箱")).to_be_visible()
         with page.expect_download() as dl:
             page.get_by_role("button", name="导出二维码明信片").click()
         image = str(Path(temp) / "share.png")
@@ -159,7 +168,12 @@ def verify(browser, origin, temp):
         reader = browser.new_page(reduced_motion="reduce")
         reader.goto(url)
         if encrypted:
-            reader.locator("#inbox-key").fill("test-postcard")
+            expect(reader.locator("#inbox-key")).to_be_hidden()
+            reader.get_by_role("button", name="输入密钥拆信").click()
+            reader.locator("#inbox-key").fill("wrong")
+            reader.locator(".key-form button[type=submit]").click()
+            expect(reader.locator("#inbox-key-error")).to_contain_text("密钥不正确")
+            reader.locator("#inbox-key").fill(generated_key)
             reader.locator(".key-form button[type=submit]").click()
         else:
             reader.get_by_role("button", name="拆封阅读").click()
