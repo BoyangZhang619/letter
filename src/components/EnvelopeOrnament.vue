@@ -2,13 +2,13 @@
 import { computed } from 'vue'
 import { getEnvelopeDesign } from '@/types/envelope'
 
-const props = defineProps<{ design?: string }>()
+const props = defineProps<{ design?: string; finish?: string }>()
 const motif = computed(() => getEnvelopeDesign(props.design).motif)
 </script>
 
 <template>
-  <span class="envelope-ornament" :class="'envelope-ornament--' + motif" aria-hidden="true">
-    <i></i><i></i>
+  <span class="envelope-ornament" :class="['envelope-ornament--' + motif, 'finish-' + (finish || 'classic')]" aria-hidden="true">
+    <i></i><i></i><b></b><b></b>
   </span>
 </template>
 
@@ -43,4 +43,13 @@ const motif = computed(() => getEnvelopeDesign(props.design).motif)
 .envelope-ornament--stars i { mask-image: url('../assets/ornaments/stars.png'); width: 67%; }
 .envelope-ornament--waves i { mask-image: url('../assets/ornaments/waves.png'); width: 55%; }
 .envelope-ornament--deco i { mask-image: url('../assets/ornaments/deco.png'); width: 60%; }
+.envelope-ornament b {
+  position: absolute; width: 18%; aspect-ratio: 1; background: var(--accent-seal);
+  mask: url('../assets/ornaments/filigree.png') left top / contain no-repeat;
+  opacity: .48;
+  &:nth-last-child(2) { top: 4px; left: 4px; }
+  &:last-child { bottom: 4px; right: 4px; transform: rotate(180deg); }
+}
+.finish-gilt { border: 3px double var(--accent-seal); b { width: 31%; opacity: .68; } }
+.finish-lace { border: 2px dotted var(--border-crease); b { width: 26%; } &::before { border-style: dashed; } }
 </style>

@@ -1,0 +1,1 @@
+ALTER TABLE letters ADD COLUMN finish TEXT NOT NULL DEFAULT 'classic';

@@ -42,7 +42,7 @@ export function sealLetter(letterCode: string, payload: LetterDraftPayload): Pro
 }
 
 export async function listPublicLetters(): Promise<PublicLetterSummary[]> {
-  const items = await request<Array<Pick<WorkerLetter, 'letterCode' | 'hasPassword' | 'sealedAt' | 'envelopeDesign'> & {
+  const items = await request<Array<Pick<WorkerLetter, 'letterCode' | 'hasPassword' | 'sealedAt' | 'envelopeDesign' | 'finish'> & {
     title: string | null
     sender: string | null
     excerpt: string | null
@@ -50,6 +50,7 @@ export async function listPublicLetters(): Promise<PublicLetterSummary[]> {
   return items.map(item => ({
     letterCode: item.letterCode,
     envelopeDesign: item.envelopeDesign,
+    finish: item.finish,
     isEncrypted: item.hasPassword,
     recipient: item.title || '收信人',
     sender: item.sender || '佚名',

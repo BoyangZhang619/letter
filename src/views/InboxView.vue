@@ -8,6 +8,7 @@ import { formatDate, formatDotDate } from '@/utils/format'
 import { isValidLetterCode, normalizeLetterCode } from '@/utils/letterCode'
 import { ApiError } from '@/api/client'
 import SharePostcard from '@/components/SharePostcard.vue'
+import WaxSeal from '@/components/WaxSeal.vue'
 import EnvelopeOrnament from '@/components/EnvelopeOrnament.vue'
 import { envelopeVariables, getEnvelopeDesign } from '@/types/envelope'
 import MarkdownBody from '@/components/MarkdownBody.vue'
@@ -249,13 +250,12 @@ function focusHeading() {
               </defs>
               <rect x="1.5" y="1.5" width="357" height="237" rx="1" fill="var(--bg-paper)" stroke="var(--border-crease)" stroke-width="1.5" />
               <rect x="13" y="13" width="334" height="214" rx="0" stroke="url(#inbox-foil)" stroke-width="1.4" opacity="0.9" />
-              <path d="M12 230 180 128l168 102" stroke="var(--border-crease)" stroke-width="1.5" stroke-linejoin="round" />
               <path d="M36 202h108" stroke="var(--border-crease)" stroke-width="1.2" opacity="0.6" />
               <text class="env-text env-text--recipient" x="42" y="184">致 {{ letter.recipient }}</text>
               <text class="env-text env-text--sender" x="42" y="212">寄自 {{ letter.sender }}</text>
             </svg>
 
-            <EnvelopeOrnament class="env__decoration" :design="letter.envelopeDesign" />
+            <EnvelopeOrnament class="env__decoration" :design="letter.envelopeDesign" :finish="letter.finish" />
 
             <!-- 封舌 -->
             <svg class="env__flap" viewBox="0 0 360 132" preserveAspectRatio="none" fill="none" aria-hidden="true">
@@ -271,12 +271,7 @@ function focusHeading() {
             </svg>
 
             <!-- 印章：加密信封显示锁孔纹章，明文信封显示普鲁士蓝火漆星徽 -->
-            <span class="env__seal" aria-hidden="true">
-              <LockEmblem v-if="isEncrypted" :size="28" />
-              <svg v-else viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 6.4c.6 2.7 1.4 3.5 4.1 4.1-2.7.6-3.5 1.4-4.1 4.1-.6-2.7-1.4-3.5-4.1-4.1 2.7-.6 3.5-1.4 4.1-4.1Z" />
-              </svg>
-            </span>
+            <WaxSeal class="env__seal" :encrypted="isEncrypted" :finish="letter.finish" />
 
             <!-- 时间邮戳 -->
             <PostmarkBadge
@@ -372,7 +367,7 @@ function focusHeading() {
       <!-- 第二段：已展开信纸态 -->
       <Transition name="letter-in">
         <article v-if="stage === 'opened' && content" class="letter paper-card" :style="envelopeVariables(letter.envelopeDesign)" aria-label="展开的信纸">
-          <EnvelopeOrnament class="letter__decoration" :design="letter.envelopeDesign" />
+          <EnvelopeOrnament class="letter__decoration" :design="letter.envelopeDesign" :finish="letter.finish" />
           <header class="letter__head">
             <PostmarkBadge :label="code" caption="OPENED LETTER" :width="172" class="letter__postmark" />
             <div class="letter__badges">
@@ -413,7 +408,7 @@ function focusHeading() {
           </div>
         </article>
       </Transition>
-      <SharePostcard :code="code" :sealed-at="letter.sealedAt" :design="letter.envelopeDesign" />
+      <SharePostcard :code="code" :sealed-at="letter.sealedAt" :design="letter.envelopeDesign" :finish="letter.finish" />
     </template>
   </div>
 </template>
@@ -551,30 +546,7 @@ function focusHeading() {
   width: 19%;
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
-  border-radius: 50%;
-  border: 2px solid var(--accent-seal-strong);
-  color: var(--bg-paper);
-  background: var(--accent-seal);
-  box-shadow:
-    inset 0 -3px 6px rgba(15, 28, 40, 0.35),
-    0 6px 12px -4px rgba(29, 36, 43, 0.42);
-  transition:
-    transform 380ms var(--ease-soft),
-    opacity 380ms var(--ease-soft);
-
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 11%;
-    border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, 0.4);
-    pointer-events: none;
-  }
-
-  svg {
-    width: 44%;
-    height: 44%;
-  }
+  height: auto;
 }
 
 .env-text {

@@ -62,21 +62,51 @@ def verify(browser, origin, temp):
         localStorage.setItem('letter:active-code:v1', draft.letterCode)
     }""", legacy)
     page.goto(origin + "/write")
+    def open_editor():
+        page.get_by_role("button", name="编辑正文").click()
+    def close_editor():
+        page.get_by_role("button", name="完成编辑").click()
+    open_editor()
     expect(page.get_by_label("信件正文")).to_have_value(legacy["body"])
     assert legacy["body"] not in page.evaluate("JSON.stringify(localStorage)")
     page.reload()
+    open_editor()
     expect(page.get_by_label("信件正文")).to_have_value("")
-    page.goto(origin + "/write")
     page.get_by_label("信件正文").fill("刷新恢复")
+    close_editor()
     page.get_by_role("button", name="暂存离开").click()
     page.get_by_role("button", name="继续编辑").click()
     page.reload()
+    open_editor()
     expect(page.get_by_label("信件正文")).to_have_value("刷新恢复")
+    close_editor()
     for encrypted in (False, True):
         page.goto(origin + "/write")
         page.get_by_label("正文格式").select_option("markdown")
+        page.set_viewport_size({"width":390 if encrypted else 1440,"height":900})
+        open_editor()
         body = "**江上来信**"
         page.get_by_label("信件正文").fill(body)
+        preview = page.get_by_role("region", name="实时预览", include_hidden=True)
+        if encrypted:
+            button = page.locator(".floating")
+            rect = button.bounding_box()
+            x, y = rect["x"] + 16, rect["y"] + 16
+            page.mouse.move(x, y)
+            page.mouse.down()
+            page.mouse.move(x-100, y-100, steps=5)
+            page.mouse.up()
+            expect(button).to_have_attribute("aria-pressed", "false")
+            assert button.bounding_box()["x"] < rect["x"] - 75
+            button.click()
+            expect(page.get_by_label("信件正文")).to_be_hidden()
+            expect(preview.locator("strong")).to_have_text("江上来信")
+            button.click()
+            expect(page.get_by_label("信件正文")).to_be_visible()
+        else:
+            expect(preview).to_be_visible()
+            expect(page.get_by_label("信件正文")).to_be_visible()
+        close_editor()
         page.get_by_placeholder("署名", exact=True).fill("落款测试")
         page.wait_for_function("text => JSON.stringify(localStorage).includes(text)", arg=body)
         page.locator(".switch").nth(0).click()
@@ -102,6 +132,8 @@ def verify(browser, origin, temp):
         for width in (390, 1440):
             page.set_viewport_size({"width": width, "height": 960})
             assert designer.evaluate("el => el.scrollWidth <= el.clientWidth")
+        chosen_finish = "gilt" if encrypted else "lace"
+        designer.get_by_label("封缄工艺").select_option(chosen_finish)
         designer.get_by_role("button", name="确认款式并封缄").click()
         if encrypted:
             expect(page.get_by_role("alert")).to_contain_text("尚未确认")
@@ -111,6 +143,7 @@ def verify(browser, origin, temp):
             page.get_by_role("button", name="重试并确认封缄").click()
         page.wait_for_url("**/inbox/**")
         saved = page.request.get(page.url.replace("/inbox/", "/api/letters/")).json()
+        assert saved["finish"] == chosen_finish
         assert saved["envelopeDesign"] == design
         changed = {"content": saved["content"], "isPublic": True, "hasPassword": encrypted,
                    "envelopeDesign": "garnet"}
@@ -146,7 +179,9 @@ def verify(browser, origin, temp):
     assert all(hidden[key] is None for key in ("title", "sender", "excerpt"))
     page.goto(origin + "/write")
     page.evaluate("() => { Storage.prototype.setItem = () => { throw new Error('storage unavailable') } }")
+    open_editor()
     page.get_by_label("信件正文").fill("未保存")
+    close_editor()
     expect(page.locator(".statusbar__save")).to_contain_text("失败")
     page.close()
 

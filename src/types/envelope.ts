@@ -35,3 +35,16 @@ export function envelopeVariables(value?: string) {
     '--foil-rule': design.line,
   }
 }
+
+export const FINISHES = [
+  { id: 'classic', label: '双线压印', wax: '#904535', foil: '#f6d5aa' },
+  { id: 'gilt', label: '鎏金角花', wax: '#736038', foil: '#fff0bd' },
+  { id: 'lace', label: '青铜蕾丝', wax: '#33574e', foil: '#e0edcc' },
+] as const
+export type EnvelopeFinish = typeof FINISHES[number]['id']
+export function isEnvelopeFinish(value: unknown): value is EnvelopeFinish {
+  return FINISHES.some(item => item.id === value)
+}
+export function getFinish(value?: string) {
+  return FINISHES.find(item => item.id === value) ?? FINISHES[0]
+}
