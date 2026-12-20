@@ -1,0 +1,182 @@
+"""Run from the repository root after npm ci and installing the browser test tools."""
+import os
+import socket
+import subprocess
+import tempfile
+import time
+from contextlib import ExitStack
+from pathlib import Path
+from urllib.request import urlopen
+
+import cv2
+import psutil
+from playwright.sync_api import expect, sync_playwright
+
+
+def port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def start(stack, args, env, url):
+    process = subprocess.Popen(args, env=env)
+    def stop():
+        if process.poll() is None:
+            children = psutil.Process(process.pid).children(recursive=True)
+            process.terminate()
+            for child in reversed(children):
+                try:
+                    child.kill()
+                except psutil.NoSuchProcess:
+                    pass
+            psutil.wait_procs(children, timeout=5)
+            process.wait(timeout=15)
+    stack.callback(stop)
+    for _ in range(120):
+        if process.poll() is not None:
+            raise RuntimeError(f"Server exited with {process.returncode}")
+        try:
+            with urlopen(url, timeout=1) as response:
+                if response.status == 200:
+                    return
+        except OSError:
+            time.sleep(0.25)
+    raise RuntimeError(f"Server did not start at {url}")
+
+
+def verify(browser, origin, temp):
+    page = browser.new_page(reduced_motion="reduce")
+    page.goto(origin)
+    legacy_payload = {"isPublic": False, "hasPassword": False,
+                      "content": '{"title":"旧信","body":"默认款式兼容"}'}
+    legacy_url = origin + "/api/letters/123456789B/seal"
+    assert page.request.post(legacy_url, data=legacy_payload).json()["envelopeDesign"] == "vermilion"
+    invalid = {**legacy_payload, "envelopeDesign": "unknown"}
+    assert page.request.post(origin + "/api/letters/123456789C/seal", data=invalid).status == 400
+    legacy = {"letterCode": "123456789A", "status": "draft", "isEncrypted": True,
+              "isPublic": False, "body": "旧版加密草稿", "recipient": "", "signature": "",
+              "date": "", "updatedAt": "2026-01-01T00:00:00Z"}
+    page.evaluate("""draft => {
+        localStorage.setItem('letter:drafts:v1', JSON.stringify({[draft.letterCode]:draft}))
+        localStorage.setItem('letter:active-code:v1', draft.letterCode)
+    }""", legacy)
+    page.goto(origin + "/write")
+    expect(page.get_by_label("信件正文")).to_have_value(legacy["body"])
+    assert legacy["body"] not in page.evaluate("JSON.stringify(localStorage)")
+    page.reload()
+    expect(page.get_by_label("信件正文")).to_have_value("")
+    page.goto(origin + "/write")
+    page.get_by_label("信件正文").fill("刷新恢复")
+    page.get_by_role("button", name="暂存离开").click()
+    page.get_by_role("button", name="继续编辑").click()
+    page.reload()
+    expect(page.get_by_label("信件正文")).to_have_value("刷新恢复")
+    for encrypted in (False, True):
+        page.goto(origin + "/write")
+        page.get_by_label("正文格式").select_option("markdown")
+        body = "**江上来信**"
+        page.get_by_label("信件正文").fill(body)
+        page.get_by_placeholder("署名", exact=True).fill("落款测试")
+        page.wait_for_function("text => JSON.stringify(localStorage).includes(text)", arg=body)
+        page.locator(".switch").nth(0).click()
+        if encrypted:
+            page.locator(".switch").nth(1).click()
+            page.locator("#encryption-key").fill("test-postcard")
+            assert body not in page.evaluate("JSON.stringify(localStorage)")
+            def lose_response(route):
+                assert route.fetch().ok
+                route.abort()
+            page.route("**/seal", lose_response, times=1)
+        page.locator(".dock__seal").click()
+        designer = page.get_by_role("dialog")
+        expect(designer).to_be_visible()
+        expect(designer.get_by_role("radio")).to_have_count(6)
+        design = "nocturne" if encrypted else "herbarium"
+        designer.locator('input[value="' + design + '"]').check()
+        # Native dialog traps focus and Escape returns to the editor.
+        page.keyboard.press("Escape")
+        expect(designer).to_have_count(0)
+        page.locator(".dock__seal").click()
+        designer.locator('input[value="' + design + '"]').check()
+        for width in (390, 1440):
+            page.set_viewport_size({"width": width, "height": 960})
+            assert designer.evaluate("el => el.scrollWidth <= el.clientWidth")
+        designer.get_by_role("button", name="确认款式并封缄").click()
+        if encrypted:
+            expect(page.get_by_role("alert")).to_contain_text("尚未确认")
+            for text in [body, "test-postcard", "落款测试"]:
+                assert text not in page.evaluate("JSON.stringify(sessionStorage)")
+            page.reload()
+            page.get_by_role("button", name="重试并确认封缄").click()
+        page.wait_for_url("**/inbox/**")
+        saved = page.request.get(page.url.replace("/inbox/", "/api/letters/")).json()
+        assert saved["envelopeDesign"] == design
+        changed = {"content": saved["content"], "isPublic": True, "hasPassword": encrypted,
+                   "envelopeDesign": "garnet"}
+        assert page.request.post(page.url.replace("/inbox/", "/api/letters/") + "/seal", data=changed).status == 409
+        expected_paper = "rgb(37, 55, 72)" if encrypted else "rgb(231, 236, 223)"
+        assert page.locator(".stage__envelope").evaluate("el => getComputedStyle(el).getPropertyValue('--bg-paper').trim()") == ("#253748" if encrypted else "#e7ecdf")
+        with page.expect_download() as dl:
+            page.get_by_role("button", name="导出二维码明信片").click()
+        image = str(Path(temp) / "share.png")
+        dl.value.save_as(image)
+        url = cv2.QRCodeDetector().detectAndDecode(cv2.imread(image))[0]
+        assert url == page.url
+        reader = browser.new_page(reduced_motion="reduce")
+        reader.goto(url)
+        if encrypted:
+            reader.locator("#inbox-key").fill("test-postcard")
+            reader.locator(".key-form button[type=submit]").click()
+        else:
+            reader.get_by_role("button", name="拆封阅读").click()
+        expect(reader.locator(".markdown-body strong")).to_have_text("江上来信")
+        expect(reader.locator(".letter")).to_have_css("background-color", expected_paper)
+        reader.reload()
+        expect(reader.locator(".stage__envelope .envelope-ornament")).to_have_count(1)
+        reader.close()
+    page.goto(origin + "/public")
+    expect(page.locator(".grid .card")).to_have_count(2)
+    expect(page.locator(".grid")).to_contain_text("寄自 落款测试")
+    expect(page.locator(".grid .envelope-ornament")).to_have_count(2)
+    assert page.locator(".samples li").count() > 0
+    summaries = page.request.get(origin + "/api/public").json()
+    assert {item["envelopeDesign"] for item in summaries} == {"herbarium", "nocturne"}
+    hidden = next(item for item in summaries if item["hasPassword"])
+    assert all(hidden[key] is None for key in ("title", "sender", "excerpt"))
+    page.goto(origin + "/write")
+    page.evaluate("() => { Storage.prototype.setItem = () => { throw new Error('storage unavailable') } }")
+    page.get_by_label("信件正文").fill("未保存")
+    expect(page.locator(".statusbar__save")).to_contain_text("失败")
+    page.close()
+
+
+def main():
+    with tempfile.TemporaryDirectory() as temp, ExitStack() as stack:
+        env = {**os.environ, "WRANGLER_SEND_METRICS": "false", "WRANGLER_LOG_PATH": str(Path(temp) / "wrangler.log"), "CI": "1", "WRANGLER_HIDE_BANNER": "true"}
+        wrangler = ["node", "node_modules/wrangler/bin/wrangler.js"]
+        common = ["-c", "worker/wrangler.toml", "--local", "--persist-to", temp]
+        subprocess.run(wrangler + ["d1", "migrations", "apply", "letter-db", *common], env=env, check=True)
+        worker_port = port()
+        api = f"http://127.0.0.1:{worker_port}"
+        start(stack, wrangler + ["dev", *common, "--port", str(worker_port), "--ip", "127.0.0.1"], env, api + "/api/health")
+        web_port = port()
+        origin = f"http://127.0.0.1:{web_port}"
+        vite = """import {createServer} from 'vite';
+const server = await createServer({server:{host:'127.0.0.1',port:Number(process.argv[1]),strictPort:true,proxy:{'/api':process.argv[2]}}});
+await server.listen();"""
+        start(stack, ["node", "--input-type=module", "-e", vite, str(web_port), api], env, origin)
+        with sync_playwright() as playwright:
+            path = os.environ.get("LETTER_TEST_BROWSER")
+            if not path and not Path(playwright.chromium.executable_path).exists():
+                edge = Path(os.environ.get("ProgramFiles(x86)", "")) / "Microsoft/Edge/Application/msedge.exe"
+                if edge.exists():
+                    path = str(edge)
+            browser = playwright.chromium.launch(executable_path=path)
+            verify(browser, origin, temp)
+            browser.close()
+    print("PASS: local D1, drafts, retry after reload, public listings, Markdown and QR readback")
+
+
+if __name__ == "__main__":
+    main()

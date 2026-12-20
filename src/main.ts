@@ -1,5 +1,6 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
+import { useLetterStore } from '@/stores/letterStore'
 import App from './App.vue'
 import router from './router'
 
@@ -11,6 +12,7 @@ import '@/assets/styles/paper.scss'
 const app = createApp(App)
 
 app.use(createPinia())
+useLetterStore()
 app.use(router)
 
 app.mount('#app')

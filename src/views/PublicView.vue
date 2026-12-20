@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { listDemoPublicLetters } from '@/api/letters'
+import { listDemoPublicLetters, listPublicLetters } from '@/api/letters'
 import type { PublicLetterSummary } from '@/types/letter'
 import { formatDotDate } from '@/utils/format'
+import EnvelopeOrnament from '@/components/EnvelopeOrnament.vue'
+import { envelopeVariables } from '@/types/envelope'
 import ArrowIcon from '@/components/svg/ArrowIcon.vue'
 import EnvelopeMark from '@/components/svg/EnvelopeMark.vue'
 import LockEmblem from '@/components/svg/LockEmblem.vue'
@@ -13,9 +15,18 @@ type Filter = 'all' | 'plain' | 'encrypted'
 const letters = ref<PublicLetterSummary[]>([])
 const filter = ref<Filter>('all')
 
-onMounted(() => {
-  // TODO(worker): 联调后替换为 await listPublicLetters()
-  letters.value = listDemoPublicLetters()
+const samples = listDemoPublicLetters()
+const loading = ref(true)
+const loadNotice = ref('')
+onMounted(async () => {
+
+  try {
+    letters.value = await listPublicLetters()
+  } catch {
+    loadNotice.value = '暂时无法连接公共信箱。'
+  } finally {
+    loading.value = false
+  }
 })
 
 const filterOptions: { value: Filter; label: string }[] = [
@@ -93,6 +104,7 @@ function previewLines(preview: string | null): string[] {
       </div>
     </header>
 
+    <p v-if="loadNotice" role="status">{{ loadNotice }}</p>
     <hr class="foil-rule public__rule" />
 
     <!-- 信封分拣格栅 -->
@@ -102,13 +114,14 @@ function previewLines(preview: string | null): string[] {
         :key="item.letterCode"
         :to="{ name: 'inbox', params: { letterCode: item.letterCode } }"
         class="card"
-        :style="{ '--tilt': cardTilt(item.letterCode) }"
+        :style="[{ '--tilt': cardTilt(item.letterCode) }, envelopeVariables(item.envelopeDesign)]"
         :aria-label="
           item.isEncrypted
-            ? `加密信封，致 ${item.recipient}，寄自 ${item.sender}，${formatDotDate(item.sealedAt)} 封缄`
+            ? `加密信封，${formatDotDate(item.sealedAt)} 封缄`
             : `信封，致 ${item.recipient}，寄自 ${item.sender}，${formatDotDate(item.sealedAt)} 封缄`
         "
       >
+        <EnvelopeOrnament :design="item.envelopeDesign" />
         <!-- 信封折痕底纹 -->
         <svg class="card__creases" viewBox="0 0 360 200" preserveAspectRatio="none" fill="none" aria-hidden="true">
           <path
@@ -141,9 +154,9 @@ function previewLines(preview: string | null): string[] {
 
         <div class="card__top">
           <div class="card__route">
-            <p class="card__label">收信人</p>
-            <h2 class="card__recipient">致 {{ item.recipient }}</h2>
-            <p class="card__sender">寄自 {{ item.sender }}</p>
+            <p class="card__label">{{ item.isEncrypted ? '信封编号' : '收信人' }}</p>
+            <h2 class="card__recipient">{{ item.isEncrypted ? item.letterCode : '致 ' + item.recipient }}</h2>
+            <p v-if="!item.isEncrypted" class="card__sender">寄自 {{ item.sender }}</p>
           </div>
           <div class="card__post">
             <time class="card__date" :datetime="item.sealedAt">{{ formatDotDate(item.sealedAt) }}</time>
@@ -180,13 +193,24 @@ function previewLines(preview: string | null): string[] {
     </div>
 
     <!-- 筛选结果为空 -->
-    <div v-else class="empty paper-card">
+    <p v-else-if="loading" role="status">正在取信……</p>
+    <div v-else-if="!loadNotice" class="empty paper-card">
       <span class="empty__mark" aria-hidden="true"><EnvelopeMark :size="28" /></span>
       <p class="empty__text">这个筛选下暂时没有信封。</p>
       <button type="button" class="btn btn--ghost btn--sm" @click="filter = 'all'">
         查看全部公开信
       </button>
     </div>
+    <details class="samples">
+      <summary>样信阅览</summary>
+      <ul>
+        <li v-for="sample in samples" :key="sample.letterCode">
+          <RouterLink :to="{ name: 'inbox', params: { letterCode: sample.letterCode } }">
+            致 {{ sample.recipient }} · {{ sample.sender }} {{ sample.isEncrypted ? '（加密样信）' : '' }}
+          </RouterLink>
+        </li>
+      </ul>
+    </details>
   </div>
 </template>
 
@@ -200,7 +224,13 @@ function previewLines(preview: string | null): string[] {
   padding: var(--space-6) var(--page-gutter) var(--space-9);
 }
 
+.samples { margin-top: 2rem; padding-block: 1rem; border-top: 1px solid var(--border-crease); }
+.samples summary { cursor: pointer; color: var(--accent-seal); }
+.samples ul { margin-top: 0.75rem; }
+
 .public__bar {
+  padding-bottom: 1rem;
+  border-bottom: 3px double var(--ink-primary);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -245,7 +275,7 @@ function previewLines(preview: string | null): string[] {
   padding: 0.3rem;
   border: 1px solid var(--border-crease);
   border-radius: var(--radius-md);
-  background-color: rgba(255, 255, 255, 0.62);
+  background-color: transparent;
 
   @include respond-from('lg') {
     align-self: flex-end;
@@ -275,7 +305,7 @@ function previewLines(preview: string | null): string[] {
   }
 
   &.is-active {
-    color: #ffffff;
+    color: var(--on-accent, #ffffff);
     background-color: var(--accent-seal);
     box-shadow: var(--shadow-emboss);
 
@@ -292,7 +322,7 @@ function previewLines(preview: string | null): string[] {
   min-width: 1.3rem;
   height: 1.3rem;
   padding: 0 0.3rem;
-  border-radius: var(--radius-pill);
+  border-radius: 0;
   background-color: var(--accent-seal-soft);
   color: var(--accent-seal);
   font-family: var(--font-mono);
@@ -321,8 +351,9 @@ function previewLines(preview: string | null): string[] {
 }
 
 .card {
-  @include paper-surface(10px);
+  @include paper-surface;
 
+  background-image: url('../assets/paper-grain.png');
   position: relative;
   display: flex;
   flex-direction: column;
@@ -387,7 +418,7 @@ function previewLines(preview: string | null): string[] {
   transition: transform var(--dur-normal) var(--ease-soft);
 
   &--locked {
-    color: #ffffff;
+    color: var(--on-accent, #ffffff);
     background-color: var(--accent-seal);
     border-color: var(--accent-seal-strong);
   }

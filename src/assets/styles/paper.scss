@@ -2,24 +2,25 @@
 
 // ============================================================
 // 纸面材质与可复用控件
-// 冷调雾霾灰蓝画布 + 极淡颗粒 + 柔和天光
+// 暖白纸面与细微纹理
 // ============================================================
 
 $canvas-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.42 0 0 0 0 0.5 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
 
 body {
   background-color: var(--bg-canvas);
-  background-image:
-    $canvas-grain,
-    radial-gradient(ellipse at 50% -12%, rgba(255, 255, 255, 0.92), transparent 58%),
-    radial-gradient(ellipse at 104% 104%, rgba(148, 163, 184, 0.22), transparent 52%),
-    linear-gradient(180deg, #eef1f4 0%, var(--bg-canvas) 46%, #e1e6ea 100%);
-  background-attachment: fixed;
+  background-image: url('../engraved-rosette.png'), url('../engraved-rosette.png'), $canvas-grain;
+  background-repeat: no-repeat, no-repeat, repeat;
+  background-size: clamp(9rem, 20vw, 21rem) auto, clamp(8rem, 17vw, 17rem) auto, 160px 160px;
+  background-position: left min(-7rem, -12vw) top 7rem, right min(-6rem, -11vw) bottom 3rem, 0 0;
+
+  @media print { background-image: none; }
 }
 
 // ---------- 纸面卡片 ----------
 
 .paper-card {
+  background-image: $canvas-grain;
   @include paper-surface;
 }
 
@@ -130,14 +131,12 @@ body {
   }
 }
 
-// 普鲁士深蓝印章主按钮
+// 印色主按钮
 .btn--primary {
-  color: #ffffff;
+  color: var(--on-accent, #ffffff);
   background-color: var(--accent-seal);
   border-color: var(--accent-seal-strong);
-  box-shadow:
-    0 10px 22px -14px rgba(51, 78, 104, 0.75),
-    var(--shadow-emboss);
+  box-shadow: none;
 
   &:hover:not(:disabled) {
     background-color: var(--accent-seal-strong);

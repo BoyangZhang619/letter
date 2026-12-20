@@ -10,7 +10,7 @@ import { normalizeLetterCode } from '@/utils/letterCode'
 // ============================================================
 // Cloudflare Workers API 封装（预留）
 // 契约：/api/letters、/api/letters/:letterCode、/api/letters/:letterCode/seal、/api/public
-// 本轮脚手架阶段视图层尚未调用这些函数；下一步联调见 TODO.md。
+
 // ============================================================
 
 /** 创建空白草稿，返回信封编号 */
@@ -18,29 +18,49 @@ export function createLetter(): Promise<{ letterCode: string }> {
   return request('/letters', { method: 'POST' })
 }
 
-/** 读取一封信（草稿或已封缄） */
-export function getLetter(letterCode: string): Promise<LetterRecord> {
-  return request(`/letters/${encodeURIComponent(letterCode)}`)
+type WorkerLetter = Omit<LetterRecord, 'sender' | 'recipient' | 'isEncrypted'> & {
+  hasPassword: boolean
 }
 
-/** 暂存草稿（仅 draft 可写） */
-export function saveDraft(letterCode: string, payload: LetterDraftPayload): Promise<LetterRecord> {
+export async function getLetter(letterCode: string): Promise<LetterRecord> {
+  const record = await request<WorkerLetter>(`/letters/${encodeURIComponent(letterCode)}`)
+  const plain = !record.hasPassword && record.content ? JSON.parse(record.content) : {}
+  return {
+    ...record,
+    isEncrypted: record.hasPassword,
+    recipient: plain.recipient || plain.title || '收信人',
+    sender: plain.signature || '佚名',
+  }
+}
+
+export function saveDraft(letterCode: string, payload: LetterDraftPayload): Promise<WorkerLetter> {
   return request(`/letters/${encodeURIComponent(letterCode)}`, { method: 'PUT', body: payload })
 }
 
-/** 封缄：draft 转为 sealed */
-export function sealLetter(letterCode: string, payload: LetterDraftPayload): Promise<LetterRecord> {
+export function sealLetter(letterCode: string, payload: LetterDraftPayload): Promise<WorkerLetter> {
   return request(`/letters/${encodeURIComponent(letterCode)}/seal`, { method: 'POST', body: payload })
 }
 
-/** 公共信箱列表（加密信不返回预览） */
-export function listPublicLetters(): Promise<PublicLetterSummary[]> {
-  return request('/public')
+export async function listPublicLetters(): Promise<PublicLetterSummary[]> {
+  const items = await request<Array<Pick<WorkerLetter, 'letterCode' | 'hasPassword' | 'sealedAt' | 'envelopeDesign'> & {
+    title: string | null
+    sender: string | null
+    excerpt: string | null
+  }>>('/public')
+  return items.map(item => ({
+    letterCode: item.letterCode,
+    envelopeDesign: item.envelopeDesign,
+    isEncrypted: item.hasPassword,
+    recipient: item.title || '收信人',
+    sender: item.sender || '佚名',
+    sealedAt: item.sealedAt ?? '',
+    preview: item.excerpt,
+  }))
 }
 
 // ============================================================
-// 脚手架演示样张（TODO(worker): Worker 联调完成后整体删除）
-// 视图层暂时从这里读取信件，保证「不抢先做后端联调」也能演示页面结构与交互。
+// 独立样信目录
+
 // ============================================================
 
 /** 演示加密信件的密钥（仅用于脚手架验证本地解密流程） */

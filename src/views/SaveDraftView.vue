@@ -82,9 +82,9 @@ async function copyDraftLink() {
         <svg viewBox="0 0 420 220" fill="none">
           <defs>
             <linearGradient id="save-foil" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stop-color="#CBD5E1" />
-              <stop offset="0.45" stop-color="#F8FAFC" />
-              <stop offset="1" stop-color="#94A3B8" />
+              <stop offset="0" stop-color="var(--foil-soft)" />
+              <stop offset="0.45" stop-color="var(--bg-paper)" />
+              <stop offset="1" stop-color="var(--foil-highlight)" />
             </linearGradient>
           </defs>
 
@@ -98,7 +98,7 @@ async function copyDraftLink() {
           />
 
           <!-- 露出的信纸 -->
-          <rect x="120" y="16" width="180" height="132" rx="4" fill="#FFFFFF" stroke="var(--border-crease)" stroke-width="1.5" />
+          <rect x="120" y="16" width="180" height="132" rx="4" fill="var(--bg-paper)" stroke="var(--border-crease)" stroke-width="1.5" />
           <g stroke="var(--foil-bright)" stroke-width="1.4">
             <path d="M142 46h136M142 64h136M142 82h136M142 100h88" />
           </g>
@@ -106,7 +106,7 @@ async function copyDraftLink() {
           <!-- 信封前片 -->
           <path
             d="M64 92h292v104a8 8 0 0 1-8 8H72a8 8 0 0 1-8-8V92Z"
-            fill="#FFFFFF"
+            fill="var(--bg-paper)"
             stroke="var(--border-crease)"
             stroke-width="1.5"
           />
@@ -114,7 +114,7 @@ async function copyDraftLink() {
           <path d="M68 200 210 126 352 200" stroke="var(--border-crease)" stroke-width="1.2" stroke-linejoin="round" opacity="0.75" />
 
           <!-- 留空的火漆印位置 -->
-          <circle cx="210" cy="126" r="20" fill="#FFFFFF" stroke="var(--foil-highlight)" stroke-width="1.5" stroke-dasharray="3 4" />
+          <circle cx="210" cy="126" r="20" fill="var(--bg-paper)" stroke="var(--foil-highlight)" stroke-width="1.5" stroke-dasharray="3 4" />
           <path d="M210 118v16M202 126h16" stroke="var(--foil-highlight)" stroke-width="1.5" stroke-linecap="round" />
         </svg>
       </div>
@@ -159,16 +159,18 @@ async function copyDraftLink() {
         <span v-if="!exists" class="tag tag--warn">本地暂无这份草稿</span>
       </div>
 
-      <p class="voucher__note">
+      <p v-if="isEncrypted" class="voucher__note">加密草稿仅在当前会话中保留。刷新或关闭页面后无法恢复。</p>
+      <p v-else class="voucher__note">
         为保护隐私，这张凭证只展示信封本身，不渲染信件正文明文。点击「继续编辑」会携带同一个信封编号回到写信页，编号一直保留到这封信封缄为止。
       </p>
 
       <div class="voucher__actions">
-        <button type="button" class="btn btn--primary" @click="continueEditing">
+        <button v-if="exists" type="button" class="btn btn--primary" @click="continueEditing">
           继续编辑
           <ArrowIcon :size="16" />
         </button>
-        <button type="button" class="btn btn--ghost" @click="copyDraftLink">
+        <RouterLink v-if="!exists" class="btn btn--primary" to="/write">去写信</RouterLink>
+        <button v-if="exists && !isEncrypted" type="button" class="btn btn--ghost" @click="copyDraftLink">
           <svg v-if="copied" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="m4.5 12.5 5 5 10-11" />
           </svg>
@@ -348,6 +350,8 @@ async function copyDraftLink() {
 }
 
 .voucher__actions {
+  padding-top: 1.2rem;
+  border-top: 1px dashed var(--foil-highlight);
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);

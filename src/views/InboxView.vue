@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { DEMO_KEYS, findDemoLetter } from '@/api/letters'
+import { DEMO_KEYS, findDemoLetter, getLetter } from '@/api/letters'
 import type { LetterContent, LetterRecord } from '@/types/letter'
 import { CryptoError, decryptText, parseCipherPayload } from '@/utils/crypto'
 import { formatDate, formatDotDate } from '@/utils/format'
 import { isValidLetterCode, normalizeLetterCode } from '@/utils/letterCode'
+import { ApiError } from '@/api/client'
+import SharePostcard from '@/components/SharePostcard.vue'
+import EnvelopeOrnament from '@/components/EnvelopeOrnament.vue'
+import { envelopeVariables, getEnvelopeDesign } from '@/types/envelope'
+import MarkdownBody from '@/components/MarkdownBody.vue'
 import ArrowIcon from '@/components/svg/ArrowIcon.vue'
 import EnvelopeMark from '@/components/svg/EnvelopeMark.vue'
 import LockEmblem from '@/components/svg/LockEmblem.vue'
@@ -16,10 +21,9 @@ const props = defineProps<{ letterCode: string }>()
 const code = computed(() => normalizeLetterCode(props.letterCode))
 const codeValid = computed(() => isValidLetterCode(props.letterCode))
 
-// TODO(worker): 联调后替换为 getLetter(code.value)；脚手架阶段读取本地演示样张
-const letter = computed<LetterRecord | null>(() =>
-  codeValid.value ? (findDemoLetter(code.value) ?? null) : null,
-)
+const letter = ref<LetterRecord | null>(null)
+const loading = ref(true)
+const loadError = ref('')
 /** 仅用于脚手架阶段提示演示加密信件的密钥，联调后随演示样张一并删除 */
 const demoKey = computed(() => DEMO_KEYS[code.value] ?? '')
 const isEncrypted = computed(() => !!letter.value?.isEncrypted)
@@ -42,12 +46,24 @@ const prefersReducedMotion =
 
 let openTimer: ReturnType<typeof setTimeout> | undefined
 
-onMounted(() => {
-  // 明文信件：直接读出内容备用，但仍在「拆封」后才展示信纸
-  if (letter.value && !letter.value.isEncrypted) {
-    content.value = parseLetterContent(letter.value.content)
+async function loadLetter() {
+  loading.value = true
+  loadError.value = ''
+  try {
+    if (!codeValid.value) return
+    const record = findDemoLetter(code.value) ?? await getLetter(code.value)
+    if (record.status !== 'sealed') return
+    if (!record.isEncrypted) content.value = parseLetterContent(record.content)
+    letter.value = record
+  } catch (error) {
+    if (!(error instanceof ApiError && error.status === 404)) {
+      loadError.value = '暂时无法读取这封信，请稍后重试。'
+    }
+  } finally {
+    loading.value = false
   }
-})
+}
+onMounted(loadLetter)
 
 onBeforeUnmount(() => {
   if (openTimer) clearTimeout(openTimer)
@@ -62,6 +78,7 @@ function parseLetterContent(raw: string): LetterContent | null {
     return {
       recipient: typeof record.recipient === 'string' ? record.recipient : '',
       body: record.body,
+      format: record.format === 'markdown' ? 'markdown' : 'plain',
       signature: typeof record.signature === 'string' ? record.signature : '',
       date: typeof record.date === 'string' ? record.date : '',
     }
@@ -168,18 +185,21 @@ function focusHeading() {
     </div>
 
     <!-- 编号无效 / 演示样张中不存在 -->
-    <section v-if="!letter" class="missing paper-card">
+    <p v-if="loading" role="status">正在取信……</p>
+    <section v-else-if="!letter" class="missing paper-card">
       <PostmarkBadge label="NOT FOUND" caption="RETURN TO SENDER" :width="186" />
-      <h1 class="missing__title">没有找到这只信封</h1>
+      <h1 class="missing__title">{{ loadError ? '暂时无法取信' : '没有找到这只信封' }}</h1>
       <p class="missing__desc">
-        <template v-if="codeValid">
-          编号 {{ code }} 不在当前演示样张中。Worker 联调后，这里会按编号读取任意一封信；现在可以先到公共信箱挑一只。
+        <template v-if="loadError">{{ loadError }}</template>
+        <template v-else-if="codeValid">
+          没有找到编号为 {{ code }} 的已封缄信件，请核对编号。
         </template>
         <template v-else>
           信封编号格式有误，应为 10 位字母与数字。请核对后再试。
         </template>
       </p>
       <div class="missing__actions">
+        <button v-if="loadError" type="button" class="btn btn--ghost" @click="loadLetter">重新取信</button>
         <RouterLink to="/public" class="btn btn--primary">去公共信箱</RouterLink>
         <RouterLink to="/" class="btn btn--ghost">回到首页</RouterLink>
       </div>
@@ -191,6 +211,7 @@ function focusHeading() {
         <section v-if="stage !== 'opened'" class="stage" aria-label="未拆封的信封">
           <div
             class="stage__envelope"
+            :style="envelopeVariables(letter.envelopeDesign)"
             :class="{
               'stage__envelope--opening': stage !== 'closed',
               'stage__envelope--shake': shake,
@@ -199,14 +220,14 @@ function focusHeading() {
           >
             <!-- 后片（信封内里） -->
             <svg class="env__back" viewBox="0 0 360 240" fill="none" aria-hidden="true">
-              <rect x="1.5" y="1.5" width="357" height="237" rx="10" fill="var(--bg-paper-soft)" stroke="var(--border-crease)" stroke-width="1.5" />
-              <rect x="14" y="14" width="332" height="212" rx="6" fill="none" stroke="var(--foil-highlight)" stroke-width="1" opacity="0.4" />
+              <rect x="1.5" y="1.5" width="357" height="237" rx="1" fill="var(--bg-paper-soft)" stroke="var(--border-crease)" stroke-width="1.5" />
+              <rect x="14" y="14" width="332" height="212" rx="0" fill="none" stroke="var(--foil-highlight)" stroke-width="1" opacity="0.4" />
             </svg>
 
             <!-- 信纸：开启动时抽出 -->
             <svg class="env__letter" viewBox="0 0 300 200" fill="none" aria-hidden="true">
-              <rect x="1" y="1" width="298" height="198" rx="4" fill="#FFFFFF" stroke="var(--border-crease)" stroke-width="1.5" />
-              <g stroke="#E9EEF2" stroke-width="1.4">
+              <rect x="1" y="1" width="298" height="198" rx="4" fill="var(--bg-paper)" stroke="var(--border-crease)" stroke-width="1.5" />
+              <g stroke="var(--foil-bright)" stroke-width="1.4">
                 <path d="M28 56h244M28 80h244M28 104h244M28 128h244M28 152h244" />
               </g>
               <g stroke="var(--ink-secondary)" stroke-width="2.4" stroke-linecap="round" opacity="0.42">
@@ -220,27 +241,29 @@ function focusHeading() {
             <svg class="env__front" viewBox="0 0 360 240" fill="none" aria-hidden="true">
               <defs>
                 <linearGradient id="inbox-foil" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stop-color="#CBD5E1" />
-                  <stop offset="0.38" stop-color="#F8FAFC" />
-                  <stop offset="0.66" stop-color="#94A3B8" />
-                  <stop offset="1" stop-color="#E2E8F0" />
+                  <stop offset="0" stop-color="var(--foil-soft)" />
+                  <stop offset="0.38" stop-color="var(--bg-paper)" />
+                  <stop offset="0.66" stop-color="var(--foil-highlight)" />
+                  <stop offset="1" stop-color="var(--foil-bright)" />
                 </linearGradient>
               </defs>
-              <rect x="1.5" y="1.5" width="357" height="237" rx="10" fill="var(--bg-paper)" stroke="var(--border-crease)" stroke-width="1.5" />
-              <rect x="13" y="13" width="334" height="214" rx="6" stroke="url(#inbox-foil)" stroke-width="1.4" opacity="0.9" />
+              <rect x="1.5" y="1.5" width="357" height="237" rx="1" fill="var(--bg-paper)" stroke="var(--border-crease)" stroke-width="1.5" />
+              <rect x="13" y="13" width="334" height="214" rx="0" stroke="url(#inbox-foil)" stroke-width="1.4" opacity="0.9" />
               <path d="M12 230 180 128l168 102" stroke="var(--border-crease)" stroke-width="1.5" stroke-linejoin="round" />
               <path d="M36 202h108" stroke="var(--border-crease)" stroke-width="1.2" opacity="0.6" />
               <text class="env-text env-text--recipient" x="42" y="184">致 {{ letter.recipient }}</text>
               <text class="env-text env-text--sender" x="42" y="212">寄自 {{ letter.sender }}</text>
             </svg>
 
+            <EnvelopeOrnament class="env__decoration" :design="letter.envelopeDesign" />
+
             <!-- 封舌 -->
             <svg class="env__flap" viewBox="0 0 360 132" preserveAspectRatio="none" fill="none" aria-hidden="true">
               <defs>
                 <linearGradient id="inbox-flap-foil" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0" stop-color="#94A3B8" />
-                  <stop offset="0.45" stop-color="#F8FAFC" />
-                  <stop offset="1" stop-color="#CBD5E1" />
+                  <stop offset="0" stop-color="var(--foil-highlight)" />
+                  <stop offset="0.45" stop-color="var(--bg-paper)" />
+                  <stop offset="1" stop-color="var(--foil-soft)" />
                 </linearGradient>
               </defs>
               <path d="M3 3h354L180 122Z" fill="var(--bg-paper-soft)" stroke="var(--border-crease)" stroke-width="1.5" stroke-linejoin="round" />
@@ -348,7 +371,8 @@ function focusHeading() {
 
       <!-- 第二段：已展开信纸态 -->
       <Transition name="letter-in">
-        <article v-if="stage === 'opened' && content" class="letter paper-card" aria-label="展开的信纸">
+        <article v-if="stage === 'opened' && content" class="letter paper-card" :style="envelopeVariables(letter.envelopeDesign)" aria-label="展开的信纸">
+          <EnvelopeOrnament class="letter__decoration" :design="letter.envelopeDesign" />
           <header class="letter__head">
             <PostmarkBadge :label="code" caption="OPENED LETTER" :width="172" class="letter__postmark" />
             <div class="letter__badges">
@@ -360,6 +384,7 @@ function focusHeading() {
                 <EnvelopeMark :size="13" />
                 明文信件
               </span>
+              <span class="badge">{{ getEnvelopeDesign(letter.envelopeDesign).name }}</span>
               <span class="badge">{{ letter.isPublic ? '公开投递' : '私密信封' }}</span>
             </div>
           </header>
@@ -370,7 +395,8 @@ function focusHeading() {
           </h1>
 
           <div class="letter__paper">
-            <div class="letter__body">{{ content.body }}</div>
+            <MarkdownBody v-if="content.format === 'markdown'" :source="content.body" />
+            <div v-else class="letter__body">{{ content.body }}</div>
           </div>
 
           <footer class="letter__sign">
@@ -387,6 +413,7 @@ function focusHeading() {
           </div>
         </article>
       </Transition>
+      <SharePostcard :code="code" :sealed-at="letter.sealedAt" :design="letter.envelopeDesign" />
     </template>
   </div>
 </template>
@@ -468,6 +495,14 @@ function focusHeading() {
   margin: 0;
 }
 
+.env__decoration { z-index: 3; }
+
+.letter {
+  position: relative;
+  overflow: hidden;
+  > :not(.letter__decoration) { position: relative; z-index: 1; }
+}
+
 .env__back {
   inset: 0;
   z-index: 1;
@@ -518,10 +553,8 @@ function focusHeading() {
   transform: translate(-50%, -50%);
   border-radius: 50%;
   border: 2px solid var(--accent-seal-strong);
-  color: #ffffff;
-  background:
-    radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.3), transparent 44%),
-    var(--accent-seal);
+  color: var(--bg-paper);
+  background: var(--accent-seal);
   box-shadow:
     inset 0 -3px 6px rgba(15, 28, 40, 0.35),
     0 6px 12px -4px rgba(29, 36, 43, 0.42);
@@ -852,7 +885,7 @@ function focusHeading() {
 }
 
 .letter__body {
-  @include ruled-paper(var(--lh-ruled), #edf1f4);
+  @include ruled-paper(var(--lh-ruled), var(--foil-bright));
 
   min-height: var(--lh-ruled);
   font-family: var(--font-display);
