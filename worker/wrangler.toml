@@ -14,5 +14,10 @@ compatibility_date = "2026-12-01"
 binding = "DB"
 database_name = "letter-db"
 # 占位 ID，仅用于本地开发；部署前请替换为 `wrangler d1 create letter-db` 返回的真实 ID
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "d066760f-067c-4db8-8411-1e4719ebc83a"
 migrations_dir = "migrations"
+
+[assets]
+directory = "../dist"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
