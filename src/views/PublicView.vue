@@ -15,7 +15,7 @@ type Filter = 'all' | 'plain' | 'encrypted'
 const letters = ref<PublicLetterSummary[]>([])
 const filter = ref<Filter>('all')
 
-const samples = listDemoPublicLetters()
+const samples = import.meta.env.DEV ? listDemoPublicLetters() : []
 const loading = ref(true)
 const loadNotice = ref('')
 onMounted(async () => {
@@ -201,7 +201,7 @@ function previewLines(preview: string | null): string[] {
         查看全部公开信
       </button>
     </div>
-    <details class="samples">
+    <details v-if="samples.length" class="samples">
       <summary>样信阅览</summary>
       <ul>
         <li v-for="sample in samples" :key="sample.letterCode">
