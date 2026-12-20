@@ -1,10 +1,13 @@
 /** 草稿 / 已封缄 */
 export type LetterStatus = 'draft' | 'sealed'
 
-/** 信件明文内容（当前阶段仅纯文本） */
+export type LetterFormat = 'plain' | 'markdown'
+
+/** 旧信件未指定格式时按纯文本展示 */
 export interface LetterContent {
   recipient: string
   body: string
+  format?: LetterFormat
   signature: string
   date: string
 }
@@ -32,6 +35,7 @@ export interface LetterDraft {
   letterCode: string
   recipient: string
   body: string
+  format?: LetterFormat
   signature: string
   date: string
   isPublic: boolean
@@ -72,10 +76,7 @@ export interface PublicLetterSummary {
 
 /** 暂存 / 封缄时提交给 Worker 的载荷 */
 export interface LetterDraftPayload {
-  recipient: string
-  sender: string
-  date: string
   isPublic: boolean
-  isEncrypted: boolean
+  hasPassword: boolean
   content: string
 }

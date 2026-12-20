@@ -50,6 +50,7 @@ interface LetterRecord extends LetterMeta {
 interface PublicLetterItem extends LetterMeta {
   title: string | null
   excerpt: string | null
+  sender: string | null
 }
 
 interface DraftInput {
@@ -237,37 +238,23 @@ async function sealLetter(env: Env, code: string, request: Request): Promise<Res
   const input = await readDraftInput(request)
   if (input instanceof Response) return input
 
-  const row = await getLetterRow(env, code)
-  if (!row) return fail(404, 'not_found', '没有找到这只信封。')
-  if (row.status === 'sealed') return fail(409, 'already_sealed', '这封信已经封缄，不能再修改了。')
-
   const now = new Date().toISOString()
-  await env.DB.prepare(
-    `UPDATE letters
-        SET is_public = ?, has_password = ?, content = ?, updated_at = ?, sealed_at = ?, status = 'sealed'
-      WHERE letter_code = ? AND status = 'draft'`,
-  )
-    .bind(
-      input.isPublic ? 1 : 0,
-      input.hasPassword ? 1 : 0,
-      input.content,
-      now,
-      now,
-      code,
-    )
-    .run()
-
-  return json(
-    toRecord({
-      ...row,
-      status: 'sealed',
-      is_public: input.isPublic ? 1 : 0,
-      has_password: input.hasPassword ? 1 : 0,
-      content: input.content,
-      updated_at: now,
-      sealed_at: now,
-    }),
-  )
+  // Local drafts already have a code. Publish the first sealed version atomically.
+  const result = await env.DB.prepare(
+    `INSERT INTO letters (letter_code, status, is_public, has_password, content, created_at, updated_at, sealed_at)
+     VALUES (?, 'sealed', ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(letter_code) DO UPDATE SET
+       status = 'sealed', is_public = excluded.is_public, has_password = excluded.has_password,
+       content = excluded.content, updated_at = excluded.updated_at, sealed_at = excluded.sealed_at
+     WHERE letters.status = 'draft'`,
+  ).bind(code, Number(input.isPublic), Number(input.hasPassword), input.content, now, now, now).run()
+  const row = await getLetterRow(env, code)
+  if (!row) return fail(500, 'internal_error', '封缄未完成，请重试。')
+  if (!result.meta.changes && (row.content !== input.content ||
+      row.is_public !== Number(input.isPublic) || row.has_password !== Number(input.hasPassword))) {
+    return fail(409, 'already_sealed', '这个编号已有一封封缄的信，请按编号查看。')
+  }
+  return json(toRecord(row))
 }
 
 function makeExcerpt(body: string): string {
@@ -297,20 +284,22 @@ async function listPublic(env: Env): Promise<Response> {
     }
 
     // 加密信不暴露标题与摘要
-    if (row.has_password === 1) return { ...meta, title: null, excerpt: null }
+    if (row.has_password === 1) return { ...meta, title: null, excerpt: null, sender: null }
 
+    let sender: string | null = null
     let title: string | null = null
     let excerpt: string | null = null
     try {
       const parsed: unknown = JSON.parse(row.content)
       if (isPlainObject(parsed)) {
+        if (typeof parsed.signature === 'string') sender = parsed.signature
         if (typeof parsed.title === 'string') title = parsed.title
         if (typeof parsed.body === 'string') excerpt = makeExcerpt(parsed.body)
       }
     } catch {
       // 内容损坏时保持 null
     }
-    return { ...meta, title, excerpt }
+    return { ...meta, title, excerpt, sender }
   })
 
   return json(items)

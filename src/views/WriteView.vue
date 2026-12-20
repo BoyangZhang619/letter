@@ -2,7 +2,10 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useLetterStore } from '@/stores/letterStore'
-import type { LetterContent } from '@/types/letter'
+import { ApiError } from '@/api/client'
+import { sealLetter } from '@/api/letters'
+import MarkdownBody from '@/components/MarkdownBody.vue'
+import type { LetterContent, LetterFormat, LetterDraftPayload } from '@/types/letter'
 import { CryptoError, encryptText } from '@/utils/crypto'
 import { copyText } from '@/utils/clipboard'
 import { errorMessage, formatTime, formatToday } from '@/utils/format'
@@ -13,12 +16,16 @@ import LockEmblem from '@/components/svg/LockEmblem.vue'
 const store = useLetterStore()
 const router = useRouter()
 
-const code = computed(() => store.activeCode ?? '')
+const pendingKey = 'letter:pending-seal:v1'
+type PendingSeal = { code: string; payload: LetterDraftPayload }
+const pending = ref<PendingSeal | null>(null)
+const code = computed(() => pending.value?.code ?? store.activeCode ?? '')
 
 // ---------- 表单状态（与 Store 草稿双向同步） ----------
 
 const recipient = ref('')
 const body = ref('')
+const format = ref<LetterFormat>('plain')
 const signature = ref('')
 const date = ref(formatToday())
 const isPublic = ref(false)
@@ -41,6 +48,11 @@ let hydrated = false
 let copyTimer: ReturnType<typeof setTimeout> | undefined
 
 const saveStatusText = computed(() => {
+  if (pending.value) return '等待确认封缄结果'
+  if (store.saveState === 'error') return isEncrypted.value
+    ? '本地存储操作失败，旧草稿可能仍在浏览器中'
+    : '本地暂存失败，请保留当前页面'
+  if (store.saveState === 'memory') return '加密草稿仅在当前会话中保留，刷新会丢失'
   if (store.saveState === 'saving') return '正在本地暂存…'
   if (store.saveState === 'saved' && store.lastSavedAt) {
     return `已暂存在本地 · ${formatTime(store.lastSavedAt)}`
@@ -52,10 +64,15 @@ const saveStatusText = computed(() => {
 
 onMounted(() => {
   // 没有活跃草稿时新建一封；已有 draft 状态的活跃草稿则沿用同一个 letterCode
-  const draft = store.ensureActiveDraft()
+  try {
+    const raw = sessionStorage.getItem(pendingKey)
+    if (raw) pending.value = JSON.parse(raw) as PendingSeal
+  } catch { /* A blocked store still permits retries in memory. */ }
+  const draft = pending.value ? store.getDraft(pending.value.code) : store.ensureActiveDraft()
   if (draft) {
     recipient.value = draft.recipient
     body.value = draft.body
+    format.value = draft.format === 'markdown' ? 'markdown' : 'plain'
     signature.value = draft.signature
     date.value = draft.date || formatToday()
     isPublic.value = draft.isPublic
@@ -80,7 +97,7 @@ function autoGrow() {
   const el = bodyEl.value
   if (!el) return
   el.style.height = 'auto'
-  el.style.height = `${Math.max(el.scrollHeight, 360)}px`
+  el.style.height = `${Math.max(el.scrollHeight, format.value === 'markdown' ? 220 : 360)}px`
 }
 
 function syncDraft() {
@@ -91,6 +108,7 @@ function syncDraft() {
   if (
     draft.recipient === recipient.value &&
     draft.body === body.value &&
+    (draft.format ?? 'plain') === format.value &&
     draft.signature === signature.value &&
     draft.date === date.value &&
     draft.isPublic === isPublic.value &&
@@ -102,6 +120,7 @@ function syncDraft() {
   store.updateActiveDraft({
     recipient: recipient.value,
     body: body.value,
+    format: format.value,
     signature: signature.value,
     date: date.value,
     isPublic: isPublic.value,
@@ -112,7 +131,7 @@ function syncDraft() {
   void nextTick(autoGrow)
 }
 
-watch([recipient, body, signature, date, isPublic, isEncrypted], syncDraft)
+watch([recipient, body, format, signature, date, isPublic, isEncrypted], syncDraft)
 
 // ---------- 顶部状态栏操作 ----------
 
@@ -130,52 +149,77 @@ async function copyCode() {
 function saveAndLeave() {
   syncDraft()
   store.commitSave()
+  if (store.saveState === 'error') return
   if (!store.activeCode) return
   // 带着同一个 letterCode 前往暂存确认页
   void router.push({ name: 'save', params: { letterCode: store.activeCode } })
 }
 
-// ---------- 盖章封缄（本地校验 + 占位提交） ----------
+function clearPending() {
+  pending.value = null
+  try { sessionStorage.removeItem(pendingKey) } catch { /* Memory copy cleared. */ }
+}
+
+async function sendPending() {
+  const attempt = pending.value
+  if (!attempt) return
+  await sealLetter(attempt.code, attempt.payload)
+  store.markSealed(attempt.code)
+  clearPending()
+  await router.push({ name: 'inbox', params: { letterCode: attempt.code } })
+}
 
 async function handleSeal() {
   if (sealing.value) return
   formError.value = ''
   sealNotice.value = ''
 
-  if (!body.value.trim()) {
+  if (!pending.value && !body.value.trim()) {
     formError.value = '信纸还是空的，至少写下几句再封缄吧。'
     return
   }
-  if (isEncrypted.value && encryptionKey.value.length < 4) {
+  if (!pending.value && isEncrypted.value && encryptionKey.value.length < 4) {
     formError.value = '开启密钥加密时，请设置至少 4 个字符的密钥。'
     return
   }
 
   sealing.value = true
   try {
+    if (pending.value) {
+      await sendPending()
+      return
+    }
     syncDraft()
     store.commitSave()
 
     const content: LetterContent = {
       recipient: recipient.value.trim(),
       body: body.value,
+      format: format.value,
       signature: signature.value.trim(),
       date: date.value,
     }
 
-    let cipherLength = 0
-    if (isEncrypted.value) {
-      // 本地 AES-GCM 加密校验：密文才是将来要提交给 Worker 的内容，密钥本身永不上传
-      const payload = await encryptText(JSON.stringify(content), encryptionKey.value)
-      cipherLength = payload.ciphertext.length
+    const letterCode = code.value
+    const serialized = JSON.stringify({ ...content, title: content.recipient })
+    const protect = isEncrypted.value
+    const publish = isPublic.value
+    const payload = protect
+      ? JSON.stringify(await encryptText(serialized, encryptionKey.value))
+      : serialized
+    pending.value = { code: letterCode, payload: { isPublic: publish, hasPassword: protect, content: payload } }
+    try {
+      sessionStorage.setItem(pendingKey, JSON.stringify(pending.value))
+    } catch {
+      sealNotice.value = '浏览器无法保存投递凭证，请在当前页面确认投递结果。'
     }
-
-    // TODO(worker): 联调时在此调用 sealLetter(code, payload)：
-    //   成功 -> store.markSealed(code)（解除 letterCode 锁定）-> 跳转 /inbox/:letterCode
-    sealNotice.value = isEncrypted.value
-      ? `本地加密校验通过，已在本机生成 ${cipherLength} 个字符的密文。封缄接口尚未联调，当前为占位提交；草稿仍保存在本地，密钥未被保存。`
-      : '本地校验通过。封缄接口尚未联调，当前为占位提交；草稿仍保存在本地。'
+    await sendPending()
   } catch (error) {
+    if (error instanceof ApiError && error.status >= 400 && error.status < 500) clearPending()
+    if (pending.value) {
+      formError.value = '封缄结果尚未确认。请重试，系统会核对同一次投递。'
+      return
+    }
     formError.value =
       error instanceof CryptoError
         ? error.message
@@ -223,7 +267,7 @@ async function handleSeal() {
           {{ saveStatusText }}
         </p>
 
-        <button type="button" class="btn btn--ghost btn--sm statusbar__leave" @click="saveAndLeave">
+        <button type="button" class="btn btn--ghost btn--sm statusbar__leave" :disabled="sealing || !!pending" @click="saveAndLeave">
           暂存离开
           <ArrowIcon :size="15" />
         </button>
@@ -232,7 +276,7 @@ async function handleSeal() {
 
     <main class="write__main">
       <!-- 中央信纸区（最大宽 680px） -->
-      <section class="sheet" aria-label="信纸">
+      <section :inert="sealing || !!pending" class="sheet" :class="{ 'sheet--markdown': format === 'markdown' }" aria-label="信纸">
         <div class="sheet__head">
           <label class="sheet__recipient">
             <span class="sheet__prefix" aria-hidden="true">致</span>
@@ -251,15 +295,35 @@ async function handleSeal() {
 
         <hr class="foil-rule sheet__rule" />
 
-        <textarea
-          ref="bodyEl"
-          v-model="body"
-          class="sheet__body"
-          rows="10"
-          placeholder="见字如面……&#10;&#10;写下此刻想说的话。"
-          aria-label="信件正文"
-          spellcheck="false"
-        ></textarea>
+        <label class="format-choice">正文格式
+          <span class="format-field">
+          <select v-model="format">
+            <option value="plain">纯文本</option>
+            <option value="markdown">Markdown</option>
+          </select>
+          </span>
+        </label>
+
+        <div class="editor-layout">
+          <div class="editor-source">
+            <p v-if="format === 'markdown'" class="pane-label">原文</p>
+            <textarea
+              ref="bodyEl"
+              v-model="body"
+              class="sheet__body"
+              rows="10"
+              placeholder="见字如面……&#10;&#10;写下此刻想说的话。"
+              aria-label="信件正文"
+              spellcheck="false"
+            ></textarea>
+          </div>
+          <section v-if="format === 'markdown'" class="preview-pane" aria-label="实时预览">
+            <h2 class="pane-label">实时预览</h2>
+            <MarkdownBody v-if="body.trim()" :source="body" />
+            <p v-else class="preview-empty">写下第一行，排版就会出现在这里。</p>
+          </section>
+        </div>
+        <p v-if="format === 'markdown'" class="format-hint">用 **文字** 加粗，用 &#92;* 显示星号。</p>
 
         <div class="sheet__sign">
           <span class="sheet__sign-dash" aria-hidden="true">——</span>
@@ -277,7 +341,7 @@ async function handleSeal() {
 
       <!-- 结构 2-A 底部封缄控制坞 -->
       <section class="dock" aria-label="封缄控制坞">
-        <div class="dock__row">
+        <div class="dock__row" :inert="sealing || !!pending">
           <label class="switch">
             <input v-model="isPublic" class="switch__input" type="checkbox" />
             <span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
@@ -298,7 +362,7 @@ async function handleSeal() {
 
         <!-- 本地密钥输入（仅开启加密时展开） -->
         <Transition name="fade">
-          <div v-if="isEncrypted" class="key-field">
+          <div v-if="isEncrypted" :inert="sealing || !!pending" class="key-field">
             <label class="key-field__label" for="encryption-key">本地密钥</label>
             <div class="key-field__row">
               <div class="key-field__box">
@@ -332,7 +396,7 @@ async function handleSeal() {
             </div>
             <p id="key-field-hint" class="key-field__hint">
               <LockEmblem :size="14" />
-              <span>密钥只在本机浏览器中用于 AES-GCM 加密，不会上传，也不会被保存。</span>
+              <span>加密草稿仅在当前页面会话中保留，刷新或关闭会丢失。密钥由你另行交给收信人。</span>
             </p>
           </div>
         </Transition>
@@ -353,7 +417,7 @@ async function handleSeal() {
               <path d="M12 7c.4 1.4.8 1.8 2.2 2.2-1.4.4-1.8.8-2.2 2.2-.4-1.4-.8-1.8-2.2-2.2C11.2 8.8 11.6 8.4 12 7Z" fill="currentColor" stroke="none" />
               <path d="M8.5 18h7M9.8 20.8h4.4" />
             </svg>
-            {{ sealing ? '正在封缄…' : '盖章封缄' }}
+            {{ sealing ? '正在封缄…' : pending ? '重试并确认封缄' : '盖章封缄' }}
           </button>
         </div>
       </section>
@@ -493,7 +557,8 @@ async function handleSeal() {
 }
 
 .sheet {
-  @include paper-surface(10px);
+  @include paper-surface;
+  border-top: 3px double var(--accent-seal);
 
   width: 100%;
   max-width: var(--reading-width);
@@ -571,8 +636,87 @@ async function handleSeal() {
   margin: var(--space-3) 0 var(--space-4);
 }
 
+.format-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 1rem;
+  font-size: var(--fs-sm);
+  color: var(--ink-secondary);
+  .format-field {
+    position: relative;
+    color: var(--accent-seal);
+    &::after {
+      content: '';
+      position: absolute;
+      top: 41%;
+      right: 0.9rem;
+      width: 0.45rem;
+      height: 0.45rem;
+      border: solid currentColor;
+      border-width: 0 1.5px 1.5px 0;
+      transform: rotate(45deg);
+      pointer-events: none;
+    }
+  }
+  select {
+    appearance: none;
+    cursor: pointer;
+    font: 600 1rem var(--font-display);
+    border-radius: 0;
+    min-height: 2.75rem;
+    padding-inline: 0.9rem 2.4rem;
+    background: var(--bg-paper-soft);
+    border: 1px solid var(--border-crease);
+    color: var(--accent-seal);
+    border-bottom: 3px double currentColor;
+  }
+}
+
+.sheet--markdown {
+  max-width: 64rem;
+  .sheet__body {
+    min-height: 220px;
+    max-height: 50vh;
+    overflow-y: auto;
+    font: 1rem/var(--lh-ruled) var(--font-mono);
+  }
+}
+
+.editor-source, .preview-pane { min-width: 0; }
+.pane-label {
+  margin-bottom: 0.75rem;
+  font: 600 var(--fs-sm)/1.6 var(--font-ui);
+  color: var(--accent-seal);
+}
+
+.preview-pane {
+  border-top: 1px solid var(--border-crease);
+  padding-top: 1rem;
+  min-height: 8rem;
+}
+
+.format-hint, .preview-empty {
+  color: var(--ink-secondary);
+  font-size: var(--fs-sm);
+}
+.format-hint { margin-top: 1rem; }
+
+@media (min-width: 800px) {
+  .sheet--markdown .editor-layout {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+  .preview-pane {
+    border-top: 0;
+    border-left: 1px solid var(--border-crease);
+    padding: 0 0 0 1.5rem;
+  }
+}
+
 .sheet__body {
-  @include ruled-paper(var(--lh-ruled), #e9eef2);
+  @include ruled-paper(var(--lh-ruled), var(--foil-bright));
 
   display: block;
   width: 100%;
@@ -647,8 +791,8 @@ async function handleSeal() {
   margin-top: var(--space-5);
   padding: var(--space-4) var(--space-5);
   border: 1px solid var(--border-crease);
-  border-radius: 12px;
-  background-color: rgba(255, 255, 255, 0.92);
+  border-radius: 0;
+  background-color: var(--c-glass);
   box-shadow:
     var(--shadow-lifted),
     var(--shadow-emboss);

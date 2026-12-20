@@ -1,60 +1,31 @@
-// ============================================================
-// 设计令牌 · 方案 B：静谧蓝灰与银箔压印
-// 视觉隐喻：美术馆邀请函 / 莫兰迪蓝灰卡纸 / 冷调金属压印线框
-// 所有组件一律通过 var(--token) 引用，不写死色值
-// ============================================================
-
+// 信笺的纸色、墨色与邮政绿
 :root {
   color-scheme: light;
-
-  /* ---------- 规范核心色板 ---------- */
-  --bg-canvas: #E8ECEF; /* 冷调雾霾灰蓝画布 */
-  --bg-paper: #FFFFFF; /* 纯净哑光白卡纸 */
-  --ink-primary: #1D242B; /* 深海曜石黑正文 */
-  --ink-secondary: #64748B; /* 板岩灰说明 */
-  --accent-seal: #334E68; /* 普鲁士深蓝印章 / 主操作 / 加密标识 */
-  --border-crease: #CBD5E1; /* 极细冷灰信封折痕线 */
-  --foil-highlight: #94A3B8; /* 银箔压印高光边框 */
-
-  /* ---------- 派生中性色 ---------- */
-  --bg-canvas-deep: #D9E0E6;
-  --bg-canvas-soft: #F1F4F6;
-  --bg-paper-soft: #F7F9FB;
-  --ink-muted: #94A3B8;
-  --ink-faint: #B6C2CE;
-  --foil-bright: #E2E8F0;
-  --foil-soft: #CBD5E1;
-
-  /* ---------- 强调色衍生 ---------- */
-  --accent-seal-strong: #24394E;
-  --accent-seal-soft: #E4EBF1;
-  --accent-seal-faint: rgba(51, 78, 104, 0.08);
-
-  /* ---------- 语义色 ---------- */
-  --danger: #9B3D3A;
-  --danger-soft: #F5E6E5;
-  --success: #334E68;
-  --success-soft: #E4EBF1;
-  --overlay: rgba(29, 36, 43, 0.42);
-  --c-glass: rgba(255, 255, 255, 0.84);
-
-  /* ---------- 银箔压印 ---------- */
-  --foil-sheen: linear-gradient(
-    110deg,
-    #CBD5E1 0%,
-    #F8FAFC 34%,
-    #94A3B8 62%,
-    #E2E8F0 82%,
-    #CBD5E1 100%
-  );
-  --foil-rule: linear-gradient(
-    90deg,
-    rgba(148, 163, 184, 0) 0%,
-    rgba(148, 163, 184, 0.9) 18%,
-    rgba(226, 232, 240, 1) 50%,
-    rgba(148, 163, 184, 0.9) 82%,
-    rgba(148, 163, 184, 0) 100%
-  );
+  --bg-canvas: #f4f0e5;
+  --bg-canvas-deep: #dedbcf;
+  --bg-canvas-soft: #f6f4ec;
+  --bg-paper: #fffcf3;
+  --bg-paper-soft: #f5efdf;
+  --ink-primary: #292f28;
+  --ink-secondary: #5d655a;
+  --ink-muted: #677264;
+  --ink-faint: #72766b;
+  --border-crease: #d5d1c2;
+  --foil-highlight: #a59d86;
+  --foil-bright: #e8e1ce;
+  --foil-soft: #d9d3bf;
+  --accent-seal: #903e2d;
+  --accent-seal-strong: #712e21;
+  --accent-seal-soft: #eee1d6;
+  --accent-seal-faint: rgba(144, 62, 45, 0.09);
+  --danger: #963e30;
+  --danger-soft: #f7e6df;
+  --success: #385946;
+  --success-soft: #e4eadc;
+  --overlay: rgba(39, 49, 38, 0.42);
+  --c-glass: rgba(255, 252, 243, 0.94);
+  --foil-sheen: #a49b83;
+  --foil-rule: #bcb5a1;
 
   /* ---------- 字体 ---------- */
   --font-display:
@@ -106,22 +77,16 @@
   --space-11: 6.5rem;
 
   /* ---------- 圆角（画廊印刷品：克制的直角） ---------- */
-  --radius-xs: 2px;
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 14px;
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
   --radius-pill: 999px;
 
-  /* ---------- 阴影（冷调、轻薄） ---------- */
-  --shadow-paper:
-    0 1px 2px rgba(29, 36, 43, 0.04),
-    0 16px 36px -24px rgba(51, 78, 104, 0.34);
-  --shadow-lifted:
-    0 2px 4px rgba(29, 36, 43, 0.05),
-    0 28px 56px -28px rgba(51, 78, 104, 0.42);
-  --shadow-emboss:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    inset 0 -1px 0 rgba(148, 163, 184, 0.35);
+  /* ---------- 纸面投影 ---------- */
+  --shadow-paper: 1px 2px 0 rgba(77, 66, 42, 0.10);
+  --shadow-lifted: 2px 4px 0 rgba(77, 66, 42, 0.13);
+  --shadow-emboss: inset 0 0 0 transparent;
 
   /* ---------- 布局 ---------- */
   --content-width: 72rem;
