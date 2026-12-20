@@ -121,7 +121,7 @@ function previewLines(preview: string | null): string[] {
             : `信封，致 ${item.recipient}，寄自 ${item.sender}，${formatDotDate(item.sealedAt)} 封缄`
         "
       >
-        <EnvelopeOrnament :design="item.envelopeDesign" />
+        <EnvelopeOrnament :finish="item.finish" :design="item.envelopeDesign" />
         <!-- 信封折痕底纹 -->
         <svg class="card__creases" viewBox="0 0 360 200" preserveAspectRatio="none" fill="none" aria-hidden="true">
           <path

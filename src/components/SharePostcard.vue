@@ -2,10 +2,12 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import riverPrint from '@/assets/river-print.webp'
-import { getEnvelopeDesign } from '@/types/envelope'
+import cornerPrint from '@/assets/ornaments/filigree.png'
+import grain from '@/assets/paper-grain.png'
+import { getEnvelopeDesign, getFinish } from '@/types/envelope'
 import { formatDotDate } from '@/utils/format'
 
-const props = defineProps<{ code: string; sealedAt: string | null; design?: string }>()
+const props = defineProps<{ code: string; sealedAt: string | null; design?: string; finish?: string }>()
 const router = useRouter()
 const busy = ref(false)
 const error = ref('')
@@ -22,9 +24,12 @@ async function download() {
     qr.addData(url.href, 'Byte')
     qr.make()
 
-    const art = new Image()
-    art.src = riverPrint
-    await art.decode()
+    const [art, corner, texture] = await Promise.all([riverPrint, cornerPrint, grain].map(async src => {
+      const image = new Image()
+      image.src = src
+      await image.decode()
+      return image
+    }))
     const canvas = document.createElement('canvas')
     canvas.width = 1080
     canvas.height = 720
@@ -33,14 +38,41 @@ async function download() {
     const design = getEnvelopeDesign(props.design)
     ctx.fillStyle = design.paper
     ctx.fillRect(0, 0, 1080, 720)
+    const texturePattern = ctx.createPattern(texture, 'repeat')
+    if (texturePattern) {
+      ctx.fillStyle = texturePattern
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+    }
+    const engraving = document.createElement('canvas')
+    engraving.width = corner.width
+    engraving.height = corner.height
+    const plate = engraving.getContext('2d')!
+    plate.drawImage(corner, 0, 0)
+    plate.globalCompositeOperation = 'source-in'
+    plate.fillStyle = design.accent
+    plate.fillRect(0, 0, engraving.width, engraving.height)
+    const cornerSize = props.finish === 'gilt' ? 118 : 90
+    for (const [x,y,angle] of [[32,32,0],[1048,32,90],[1048,688,180],[32,688,270]]) {
+      ctx.save()
+      ctx.translate(x,y)
+      ctx.rotate(angle * Math.PI / 180)
+      ctx.globalAlpha = .7
+      ctx.drawImage(engraving, 0, 0, cornerSize, cornerSize)
+      ctx.restore()
+    }
     ctx.strokeStyle = design.line
+    ctx.setLineDash(props.finish === 'lace' ? [2,4] : [])
+    ctx.strokeRect(18.5,18.5,1043,683)
+    ctx.setLineDash([])
     ctx.strokeRect(25.5, 25.5, 1029, 669)
     ctx.strokeRect(32.5, 32.5, 1015, 655)
     ctx.drawImage(art, 0, 0, art.width, art.height, 64, 126, 570, 400)
     ctx.strokeRect(63.5, 125.5, 571, 401)
     ctx.fillStyle = design.accent
     ctx.font = 'bold 40px "Songti SC", SimSun, serif'
-    ctx.fillText('信 笺', 64, 90)
+    ctx.fillText('信 笺', 108, 90)
+    ctx.font = '20px serif'
+    ctx.fillText(design.name + ' · ' + getFinish(props.finish).label, 240, 87)
     ctx.fillStyle = design.ink
     ctx.font = '26px "Songti SC", SimSun, serif'
     ctx.fillText('扫码拆信', 720, 135)
@@ -50,9 +82,13 @@ async function download() {
     const size = (count + 8) * cell
     const left = Math.round(841 - size / 2)
     const top = Math.round(320 - size / 2)
-    ctx.fillStyle = '#ffffff'
+    const darkPaper = design.id === 'nocturne' || design.id === 'garnet'
+    ctx.strokeStyle = design.accent
+    ctx.strokeRect(left - 8.5, top - 8.5, size + 17, size + 17)
+    ctx.strokeRect(left - 4.5, top - 4.5, size + 9, size + 9)
+    ctx.fillStyle = darkPaper ? design.ink : design.paper
     ctx.fillRect(left, top, size, size)
-    ctx.fillStyle = '#202820'
+    ctx.fillStyle = darkPaper ? design.paper : design.ink
     for (let row = 0; row < count; row++) {
       for (let col = 0; col < count; col++) {
         if (qr.isDark(row, col)) ctx.fillRect(left + (col + 4) * cell, top + (row + 4) * cell, cell, cell)

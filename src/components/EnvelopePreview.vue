@@ -1,14 +1,15 @@
 <script setup lang="ts">
+import WaxSeal from './WaxSeal.vue'
 import EnvelopeOrnament from './EnvelopeOrnament.vue'
 import { envelopeVariables } from '@/types/envelope'
-defineProps<{ design?: string; recipient?: string }>()
+defineProps<{ design?: string; recipient?: string; encrypted?: boolean; finish?: string }>()
 </script>
 
 <template>
   <div class="envelope-preview" :style="envelopeVariables(design)" aria-hidden="true">
-    <EnvelopeOrnament :design="design" />
+    <EnvelopeOrnament :design="design" :finish="finish" />
     <div class="envelope-preview__flap"></div>
-    <span class="envelope-preview__seal">笺</span>
+    <WaxSeal class="envelope-preview__seal" :encrypted="encrypted" :finish="finish" />
     <span class="envelope-preview__address">{{ recipient || '见字如面' }}</span>
     <span class="envelope-preview__stamp"></span>
   </div>
@@ -42,12 +43,7 @@ defineProps<{ design?: string; recipient?: string }>()
   width: 17%;
   aspect-ratio: 1;
   transform: translate(-50%, -50%);
-  border: 3px double var(--bg-paper);
-  outline: 1px solid var(--accent-seal);
-  border-radius: 50%;
-  background: var(--accent-seal);
-  color: var(--bg-paper);
-  font: 1.1em var(--font-display);
+  height: auto;
 }
 .envelope-preview__address {
   position: absolute;

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import EnvelopePreview from './EnvelopePreview.vue'
-import { ENVELOPE_DESIGNS, type EnvelopeDesign } from '@/types/envelope'
+import { ENVELOPE_DESIGNS, FINISHES, type EnvelopeDesign, type EnvelopeFinish } from '@/types/envelope'
 
-const props = defineProps<{ selected: EnvelopeDesign; recipient: string }>()
-const emit = defineEmits<{ confirm: [design: EnvelopeDesign]; close: [] }>()
+const props = defineProps<{ selected: EnvelopeDesign; recipient: string; finish: EnvelopeFinish; encrypted: boolean; editing?: boolean }>()
+const emit = defineEmits<{ confirm: [design: EnvelopeDesign, finish: EnvelopeFinish]; close: [] }>()
 const selected = ref(props.selected)
+const finish = ref(props.finish)
 const dialog = ref<HTMLDialogElement>()
 const focusBefore = document.activeElement as HTMLElement | null
 
@@ -22,14 +23,16 @@ function close() {
   <dialog ref="dialog" class="designer" aria-labelledby="designer-title" @cancel.prevent="close">
     <header class="designer__header">
       <div>
-        <p class="designer__eyebrow">为这封信挑一张封套</p>
-        <h2 id="designer-title">字已写好，选一枚心意。</h2>
+        <h2 id="designer-title">装帧与封缄</h2>
       </div>
       <button autofocus class="designer__close" type="button" aria-label="关闭信封设计" @click="close">×</button>
     </header>
     <div class="designer__body">
       <section class="designer__preview" aria-label="信封效果">
-        <EnvelopePreview :design="selected" :recipient="recipient" />
+        <EnvelopePreview :finish="finish" :encrypted="encrypted" :design="selected" :recipient="recipient" />
+        <label class="finish-choice">封缄工艺
+          <select v-model="finish"><option v-for="item in FINISHES" :key="item.id" :value="item.id">{{ item.label }}</option></select>
+        </label>
         <p>{{ ENVELOPE_DESIGNS.find(item => item.id === selected)?.detail }}</p>
       </section>
       <fieldset class="designer__options">
@@ -37,14 +40,14 @@ function close() {
         <label v-for="design in ENVELOPE_DESIGNS" :key="design.id"
           class="designer__option" :class="{ 'is-selected': selected === design.id }">
           <input v-model="selected" type="radio" name="envelope-design" :value="design.id" />
-          <EnvelopePreview :design="design.id" />
+          <EnvelopePreview :finish="finish" :encrypted="encrypted" :design="design.id" />
           <span>{{ design.name }}</span>
         </label>
       </fieldset>
     </div>
     <footer class="designer__footer">
       <button class="btn btn--ghost" type="button" @click="close">返回修改</button>
-      <button class="btn btn--primary" type="button" @click="emit('confirm', selected)">确认款式并封缄</button>
+      <button class="btn btn--primary" type="button" @click="emit('confirm', selected, finish)">{{ editing ? '应用装帧' : '确认款式并封缄' }}</button>
     </footer>
   </dialog>
 </template>
@@ -117,4 +120,6 @@ function close() {
   .designer__preview p { margin-top: 0.75rem; }
   .designer__footer { padding: 1rem; }
 }
+.finish-choice { display:flex; align-items:center; justify-content:center; gap:.75rem; margin-top:1.2rem; font-size:.9rem; }
+.finish-choice select { color:var(--ink-primary); background:var(--bg-paper); border:1px solid var(--border-crease); padding:.55rem; }
 </style>
