@@ -127,3 +127,7 @@ samp {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Keep scrolling available without visible browser tracks. */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }

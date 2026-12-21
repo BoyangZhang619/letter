@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import WaxSeal from './WaxSeal.vue'
 import EnvelopeOrnament from './EnvelopeOrnament.vue'
-import { envelopeVariables } from '@/types/envelope'
-defineProps<{ design?: string; recipient?: string; encrypted?: boolean; finish?: string }>()
+import { envelopeVariables, type EnvelopeDecoration } from '@/types/envelope'
+defineProps<{ design?: string; decoration?: EnvelopeDecoration; recipient?: string; encrypted?: boolean; finish?: string }>()
 </script>
 
 <template>
   <div class="envelope-preview" :style="envelopeVariables(design)" aria-hidden="true">
-    <EnvelopeOrnament :design="design" :finish="finish" />
+    <EnvelopeOrnament :design="design" :finish="finish" :decoration="decoration" />
     <div class="envelope-preview__flap"></div>
-    <WaxSeal class="envelope-preview__seal" :encrypted="encrypted" :finish="finish" />
+    <WaxSeal class="envelope-preview__seal" :encrypted="decoration?.seal ? decoration.seal === 'serpent' : encrypted" :wax-color="decoration?.waxColor" :finish="finish"  />
     <span class="envelope-preview__address">{{ recipient || '见字如面' }}</span>
     <span class="envelope-preview__stamp"></span>
   </div>

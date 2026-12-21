@@ -5,7 +5,8 @@ import { useLetterStore } from '@/stores/letterStore'
 import { ApiError } from '@/api/client'
 import { sealLetter } from '@/api/letters'
 import EnvelopeDesigner from '@/components/EnvelopeDesigner.vue'
-import { isEnvelopeDesign, isEnvelopeFinish, getEnvelopeDesign, getFinish, type EnvelopeFinish, type EnvelopeDesign } from '@/types/envelope'
+import { isEnvelopeDesign, isEnvelopeFinish, getEnvelopeDesign, getFinish, type EnvelopeDecoration, type EnvelopeFinish, type EnvelopeDesign } from '@/types/envelope'
+import { chineseFonts, englishFonts, fontStyle } from '@/utils/letterFonts'
 import FocusEditor from '@/components/FocusEditor.vue'
 import EnvelopePreview from '@/components/EnvelopePreview.vue'
 import type { LetterContent, LetterFormat, LetterDraftPayload } from '@/types/letter'
@@ -13,7 +14,6 @@ import { CryptoError, encryptText } from '@/utils/crypto'
 import { copyText } from '@/utils/clipboard'
 import { errorMessage, formatTime, formatToday } from '@/utils/format'
 import ArrowIcon from '@/components/svg/ArrowIcon.vue'
-import EnvelopeMark from '@/components/svg/EnvelopeMark.vue'
 
 const store = useLetterStore()
 const router = useRouter()
@@ -27,6 +27,8 @@ const code = computed(() => pending.value?.code ?? store.activeCode ?? '')
 
 const recipient = ref('')
 const body = ref('')
+const fontZh = ref('song')
+const fontEn = ref('book')
 const format = ref<LetterFormat>('plain')
 const signature = ref('')
 const date = ref(formatToday())
@@ -36,6 +38,7 @@ const designerOpen = ref(false)
 const adjusting = ref(false)
 const focusing = ref(false)
 const finish = ref<EnvelopeFinish>('classic')
+const decoration = ref<EnvelopeDecoration>({})
 const isEncrypted = ref(false)
 
 /**
@@ -89,9 +92,12 @@ onMounted(() => {
   } catch { /* A blocked store still permits retries in memory. */ }
   const draft = pending.value ? store.getDraft(pending.value.code) : store.ensureActiveDraft()
   if (draft) {
+    decoration.value = draft.decoration ?? {}
     finish.value = isEnvelopeFinish(draft.finish) ? draft.finish : 'classic'
     envelopeDesign.value = isEnvelopeDesign(draft.envelopeDesign) ? draft.envelopeDesign : 'vermilion'
     recipient.value = draft.recipient
+    fontZh.value = draft.fontZh || 'song'
+    fontEn.value = draft.fontEn || 'book'
     body.value = draft.body
     format.value = draft.format === 'markdown' ? 'markdown' : 'plain'
     signature.value = draft.signature
@@ -119,9 +125,12 @@ function syncDraft() {
   if (!draft) return
   // 与草稿一致（例如刚完成恢复）时不写入，避免无谓刷新修改时间
   if (
+    JSON.stringify(draft.decoration ?? {}) === JSON.stringify(decoration.value) &&
     (draft.finish ?? 'classic') === finish.value &&
     (draft.envelopeDesign ?? 'vermilion') === envelopeDesign.value &&
     draft.recipient === recipient.value &&
+    (draft.fontZh ?? 'song') === fontZh.value &&
+    (draft.fontEn ?? 'book') === fontEn.value &&
     draft.body === body.value &&
     (draft.format ?? 'plain') === format.value &&
     draft.signature === signature.value &&
@@ -133,11 +142,14 @@ function syncDraft() {
   }
 
   store.updateActiveDraft({
+    decoration: decoration.value,
     finish: finish.value,
     envelopeDesign: envelopeDesign.value,
     recipient: recipient.value,
     body: body.value,
     format: format.value,
+      fontZh: fontZh.value,
+      fontEn: fontEn.value,
     signature: signature.value,
     date: date.value,
     isPublic: isPublic.value,
@@ -147,7 +159,7 @@ function syncDraft() {
   sealNotice.value = ''
 }
 
-watch([recipient, body, format, signature, date, isPublic, isEncrypted, envelopeDesign, finish], syncDraft)
+watch([recipient, fontZh, fontEn, body, format, signature, date, isPublic, isEncrypted, envelopeDesign, finish, decoration], syncDraft)
 
 // ---------- 顶部状态栏操作 ----------
 
@@ -185,7 +197,8 @@ async function sendPending() {
   await router.push({ name: 'inbox', params: { letterCode: attempt.code } })
 }
 
-function confirmDesign(design: EnvelopeDesign, chosenFinish: EnvelopeFinish) {
+function confirmDesign(design: EnvelopeDesign, chosenFinish: EnvelopeFinish, chosenDecoration: EnvelopeDecoration) {
+  decoration.value = chosenDecoration
   finish.value = chosenFinish
   designerOpen.value = false
   envelopeDesign.value = design
@@ -225,6 +238,8 @@ async function handleSeal(confirmed = false) {
       recipient: recipient.value.trim(),
       body: body.value,
       format: format.value,
+      fontZh: fontZh.value,
+      fontEn: fontEn.value,
       signature: signature.value.trim(),
       date: date.value,
     }
@@ -242,6 +257,7 @@ async function handleSeal(confirmed = false) {
         isPublic: publish,
         hasPassword: protect,
         content: payload,
+        decoration: decoration.value,
         finish: finish.value,
         envelopeDesign: envelopeDesign.value,
       },
@@ -270,26 +286,23 @@ async function handleSeal(confirmed = false) {
 
 <template>
   <div class="write">
-    <header class="topbar">
-      <RouterLink to="/" class="brand"><EnvelopeMark :size="24"/> 信笺</RouterLink>
-      <p class="statusbar__save" role="status">{{ saveStatusText }}</p>
-      <button class="text-action" :disabled="sealing || !!pending" @click="saveAndLeave">暂存离开 <ArrowIcon :size="14"/></button>
-    </header>
-
     <div class="workbench">
       <section class="proof" aria-label="封套预览">
         <div class="proof__meta"><span>封套样张</span><button @click="copyCode" :aria-label="copied ? '已复制编号' : '复制编号'">{{ copied ? '已复制' : code }}</button></div>
-        <EnvelopePreview :design="envelopeDesign" :finish="finish" :recipient="recipient" :encrypted="isEncrypted"/>
+        <EnvelopePreview :design="envelopeDesign" :decoration="decoration" :finish="finish" :recipient="recipient" :encrypted="isEncrypted"/>
         <h2>{{ getEnvelopeDesign(envelopeDesign).name }}</h2>
         <p>{{ getFinish(finish).label }} · {{ isEncrypted ? '盘蛇蜡印' : '麦穗蜡印' }}</p>
         <button class="btn btn--ghost" :disabled="sealing || !!pending" @click="adjusting = true; designerOpen = true">调整封套与封蜡</button>
       </section>
       <section class="register" aria-labelledby="settings-title">
         <h1 id="settings-title">信封设置</h1>
+        <p class="statusbar__save" role="status">{{ saveStatusText }}</p>
         <fieldset :disabled="sealing || !!pending" class="fields">
           <label>收信人<input v-model="recipient" maxlength="30" placeholder="收信人称呼（可不填）"/></label>
           <label>寄信人<input v-model="signature" maxlength="24" placeholder="署名"/></label>
           <label>落款日期<input v-model="date" maxlength="40" placeholder="日期"/></label>
+          <label>中文字体<select v-model="fontZh"><option v-for="(font,id) in chineseFonts" :value="id" :key="id">{{ font.name }}</option></select></label>
+          <label>英文字体<select v-model="fontEn"><option v-for="(font,id) in englishFonts" :value="id" :key="id">{{ font.name }}</option></select></label>
           <label>正文格式<select v-model="format"><option value="plain">纯文本</option><option value="markdown">Markdown</option></select></label>
         </fieldset>
         <div class="manuscript">
@@ -308,19 +321,21 @@ async function handleSeal(confirmed = false) {
         </fieldset>
         <p v-if="formError" role="alert">{{ formError }}</p><p v-if="sealNotice" role="status">{{ sealNotice }}</p>
         <footer><small>封缄后不可修改</small><button class="btn btn--primary dock__seal" :disabled="sealing" @click="handleSeal()">{{ sealing ? '正在封缄…' : pending ? '重试并确认封缄' : '盖章封缄' }}</button></footer>
+        <nav class="write-actions" aria-label="写信选项">
+          <RouterLink to="/">回到首页</RouterLink>
+          <button class="text-action" :disabled="sealing || !!pending" @click="saveAndLeave">暂存离开 <ArrowIcon :size="14"/></button>
+        </nav>
       </section>
     </div>
-    <FocusEditor v-if="focusing" v-model="body" :format="format" :status="saveStatusText" @close="focusing = false"/>
-    <EnvelopeDesigner v-if="designerOpen" :selected="envelopeDesign" :finish="finish" :encrypted="isEncrypted" :editing="adjusting"
+    <FocusEditor :style="fontStyle(fontZh,fontEn)" v-if="focusing" v-model="body" :format="format" :status="saveStatusText" @close="focusing = false"/>
+    <EnvelopeDesigner v-if="designerOpen" :selected="envelopeDesign" :decoration="decoration" :finish="finish" :encrypted="isEncrypted" :editing="adjusting"
       :recipient="recipient" @close="designerOpen = false" @confirm="confirmDesign"/>
   </div>
 </template>
 
 <style scoped lang="scss">
 .write { max-width:76rem; margin:auto; padding:0 var(--page-gutter) 3rem; }
-.topbar,.brand,.text-action,.proof__meta,.manuscript,footer { display:flex; align-items:center; gap:.85rem; }
-.topbar { min-height:5rem; border-bottom:3px double var(--ink-primary); }
-.brand { text-decoration:none; font:600 1.5rem var(--font-display); color:var(--accent-seal); }
+.text-action,.proof__meta,.manuscript,footer { display:flex; align-items:center; gap:.85rem; }
 .statusbar__save { margin-left:auto; font-size:.8rem; color:var(--ink-secondary); }
 .text-action,.proof__meta button { background:none; border:0; padding:.5rem 0; color:var(--accent-seal); }
 .workbench { margin:clamp(1.5rem,4vw,3rem) 0; display:grid; grid-template-columns:1fr 1.15fr; align-items:start; gap:clamp(1.5rem,4vw,4rem); }
@@ -350,8 +365,6 @@ small { color:var(--ink-secondary); font-size:.78rem; }
 footer { margin-top:1.2rem; padding-top:1.2rem; border-top:1px dashed var(--foil-highlight); }
 [role=alert] { color:var(--danger); }
 @media(max-width:759px) {
- .topbar { flex-wrap:wrap; padding:.65rem 0; justify-content:space-between; gap:.3rem .8rem; }
- .statusbar__save { order:3; width:100%; }
  .workbench { grid-template-columns:1fr; gap:1.25rem; }
  .proof { display:grid; grid-template-columns:minmax(0,1.15fr) 1fr; align-items:center; gap:.45rem 1rem; }
  .proof__meta { grid-column:1/-1; margin-bottom:.45rem; }
@@ -359,4 +372,6 @@ footer { margin-top:1.2rem; padding-top:1.2rem; border-top:1px dashed var(--foil
  .proof h2,.proof p { margin:0; }
  .proof .btn { padding:0 .5rem; font-size:.78rem; }
 }
+.write-actions { display:flex; justify-content:space-between; gap:1rem; margin-top:1rem; align-items:center; color:var(--accent-seal); }
+.statusbar__save { margin:-.8rem 0 1.2rem; }
 </style>

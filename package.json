@@ -16,6 +16,18 @@
     "db:migrate:remote": "wrangler d1 migrations apply letter-db -c worker/wrangler.toml --remote"
   },
   "dependencies": {
+    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource/crimson-text": "^5.3.1",
+    "@fontsource/great-vibes": "^5.3.1",
+    "@fontsource/lobster": "^5.3.1",
+    "@fontsource/long-cang": "^5.3.1",
+    "@fontsource/ma-shan-zheng": "^5.3.2",
+    "@fontsource/space-mono": "^5.3.1",
+    "@fontsource/unifrakturmaguntia": "^5.3.1",
+    "@fontsource/zcool-xiaowei": "^5.3.1",
+    "html-to-image": "^2.0.1",
+    "katex": "^0.19.1",
     "markdown-it": "^15.1.1",
     "pinia": "^4.1.1",
     "qrcode-generator": "^2.0.4",
@@ -24,6 +36,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/katex": "^0.16.8",
     "@types/node": "^24.0.0",
     "@vitejs/plugin-vue": "^6.1.2",
     "sass": "^1.109.0",

@@ -4,11 +4,10 @@ import { RouterLink } from 'vue-router'
 import { listDemoPublicLetters, listPublicLetters } from '@/api/letters'
 import type { PublicLetterSummary } from '@/types/letter'
 import { formatDotDate } from '@/utils/format'
-import EnvelopeOrnament from '@/components/EnvelopeOrnament.vue'
+import PrintedEnvelope from '@/components/PrintedEnvelope.vue'
 import { envelopeVariables } from '@/types/envelope'
 import ArrowIcon from '@/components/svg/ArrowIcon.vue'
 import EnvelopeMark from '@/components/svg/EnvelopeMark.vue'
-import LockEmblem from '@/components/svg/LockEmblem.vue'
 
 type Filter = 'all' | 'plain' | 'encrypted'
 
@@ -68,16 +67,6 @@ function previewLines(preview: string | null): string[] {
 
 <template>
   <div class="public">
-    <div class="public__bar">
-      <RouterLink to="/" class="text-link">
-        <ArrowIcon direction="left" :size="16" />
-        回到首页
-      </RouterLink>
-      <RouterLink to="/write" class="text-link">
-        写一封信
-        <ArrowIcon :size="15" />
-      </RouterLink>
-    </div>
 
     <header class="public__head">
       <div>
@@ -121,54 +110,11 @@ function previewLines(preview: string | null): string[] {
             : `信封，致 ${item.recipient}，寄自 ${item.sender}，${formatDotDate(item.sealedAt)} 封缄`
         "
       >
-        <EnvelopeOrnament :finish="item.finish" :design="item.envelopeDesign" />
-        <!-- 信封折痕底纹 -->
-        <svg class="card__creases" viewBox="0 0 360 200" preserveAspectRatio="none" fill="none" aria-hidden="true">
-          <path
-            d="M0 200 180 94 360 200"
-            stroke="var(--border-crease)"
-            stroke-width="1.2"
-            vector-effect="non-scaling-stroke"
-            stroke-linejoin="round"
-            opacity="0.85"
-          />
-          <path
-            d="M0 0 180 94 360 0"
-            stroke="var(--border-crease)"
-            stroke-width="1.2"
-            vector-effect="non-scaling-stroke"
-            stroke-linejoin="round"
-            opacity="0.4"
-          />
-        </svg>
-
-        <!-- 右上角 SVG 状态角标：加密信显示锁徽章 -->
-        <span
-          class="card__corner"
-          :class="item.isEncrypted ? 'card__corner--locked' : 'card__corner--plain'"
-          aria-hidden="true"
-        >
-          <LockEmblem v-if="item.isEncrypted" :size="18" />
-          <EnvelopeMark v-else :size="18" />
-        </span>
-
-        <div class="card__top">
-          <div class="card__route">
-            <p class="card__label">{{ item.isEncrypted ? '信封编号' : '收信人' }}</p>
-            <h2 class="card__recipient">{{ item.isEncrypted ? item.letterCode : '致 ' + item.recipient }}</h2>
-            <p v-if="!item.isEncrypted" class="card__sender">寄自 {{ item.sender }}</p>
-          </div>
-          <div class="card__post">
-            <time class="card__date" :datetime="item.sealedAt">{{ formatDotDate(item.sealedAt) }}</time>
-            <span class="card__sealed">封缄</span>
-          </div>
-        </div>
-
-        <hr class="foil-rule card__rule" />
-
+        <PrintedEnvelope :design="item.envelopeDesign" :decoration="item.decoration" :finish="item.finish" :encrypted="item.isEncrypted"
+          :recipient="item.recipient" :sender="item.sender" :date="item.sealedAt" :code="item.letterCode" />
+        <span v-if="!item.isEncrypted" class="card__sender">寄自 {{ item.sender }}</span>
         <!-- 加密公开信：仅显示锁徽章，不暴露任何预览 -->
         <div v-if="item.isEncrypted" class="card__locked">
-          <span class="card__locked-mark" aria-hidden="true"><LockEmblem :size="26" /></span>
           <p class="card__locked-text">内容已加密封存，凭密钥拆阅。</p>
         </div>
 
@@ -227,16 +173,6 @@ function previewLines(preview: string | null): string[] {
 .samples { margin-top: 2rem; padding-block: 1rem; border-top: 1px solid var(--border-crease); }
 .samples summary { cursor: pointer; color: var(--accent-seal); }
 .samples ul { margin-top: 0.75rem; }
-
-.public__bar {
-  padding-bottom: 1rem;
-  border-bottom: 3px double var(--ink-primary);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  margin-bottom: var(--space-6);
-}
 
 .public__head {
   display: flex;
@@ -358,9 +294,9 @@ function previewLines(preview: string | null): string[] {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-5);
+  padding: .65rem;
   overflow: hidden;
-  color: inherit;
+  color: var(--ink-primary);
   text-decoration: none;
   background-color: var(--bg-paper);
   transform: rotate(var(--tilt, 0deg));
@@ -393,96 +329,11 @@ function previewLines(preview: string | null): string[] {
   }
 }
 
-.card__creases {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-
-.card__corner {
-  position: absolute;
-  top: var(--space-4);
-  right: var(--space-4);
-  z-index: 1;
-  display: grid;
-  place-items: center;
-  width: 2.15rem;
-  height: 2.15rem;
-  border: 1px solid var(--border-crease);
-  border-radius: var(--radius-sm);
-  background-color: var(--bg-paper);
-  color: var(--ink-secondary);
-  box-shadow: var(--shadow-emboss);
-  transition: transform var(--dur-normal) var(--ease-soft);
-
-  &--locked {
-    color: var(--on-accent, #ffffff);
-    background-color: var(--accent-seal);
-    border-color: var(--accent-seal-strong);
-  }
-}
-
-.card__top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding-right: 2.5rem;
-}
-
-.card__route {
-  min-width: 0;
-}
-
-.card__label {
-  margin-bottom: 0.2rem;
-  font-size: var(--fs-2xs);
-  letter-spacing: 0.16em;
-  color: var(--ink-secondary);
-}
-
-.card__recipient {
-  font-family: var(--font-display);
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-semibold);
-  letter-spacing: 0.05em;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
 .card__sender {
   margin-top: 0.25rem;
   font-size: var(--fs-sm);
   letter-spacing: 0.04em;
   color: var(--ink-secondary);
-}
-
-.card__post {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  flex-shrink: 0;
-  gap: 0.1rem;
-}
-
-.card__date {
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  letter-spacing: 0.06em;
-  color: var(--ink-primary);
-  white-space: nowrap;
-}
-
-.card__sealed {
-  font-size: var(--fs-2xs);
-  letter-spacing: 0.18em;
-  color: var(--ink-secondary);
-}
-
-.card__rule {
-  flex-shrink: 0;
 }
 
 .card__preview {
@@ -514,17 +365,6 @@ function previewLines(preview: string | null): string[] {
   align-items: center;
   gap: var(--space-3);
   min-height: 3.5rem;
-}
-
-.card__locked-mark {
-  display: inline-grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 2.6rem;
-  height: 2.6rem;
-  border-radius: 50%;
-  background-color: var(--accent-seal-soft);
-  color: var(--accent-seal);
 }
 
 .card__locked-text {

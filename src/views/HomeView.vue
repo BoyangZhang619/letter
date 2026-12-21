@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { defineAsyncComponent, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import ArrowIcon from '@/components/svg/ArrowIcon.vue'
 import EnvelopeMark from '@/components/svg/EnvelopeMark.vue'
 import { isValidLetterCode, normalizeLetterCode } from '@/utils/letterCode'
 
 const router = useRouter()
+const PrivacyNote = defineAsyncComponent(() => import('@/components/PrivacyNote.vue'))
+const privacyOpen = ref(false)
 const code = ref('')
 const error = ref('')
 
@@ -28,18 +30,9 @@ function openEnvelope() {
 
 <template>
   <div class="home">
-    <header class="masthead">
-      <RouterLink class="brand" to="/" aria-label="信笺首页">
-        <span class="brand-mark"><EnvelopeMark :size="23" /></span>信笺
-      </RouterLink>
-      <nav aria-label="主导航">
-        <RouterLink to="/write">写信</RouterLink>
-        <RouterLink to="/public">公共信箱</RouterLink>
-      </nav>
-    </header>
-
     <section class="desk" aria-labelledby="home-title">
       <div class="intro">
+        <p class="desk-name">信笺</p>
         <h1 id="home-title">写一封<br />安静的信<span>。</span></h1>
         <p>封进纸里，交给想读的人。</p>
         <RouterLink to="/write" class="write-link">
@@ -50,9 +43,10 @@ function openEnvelope() {
         <img src="@/assets/river-print.webp" width="1100" height="720"
           alt="版画风格的江面，一叶帆船驶过远山与松岸。" />
       </figure>
+      <a class="desk-next" href="#services">拆信与公共信箱 <span aria-hidden="true">↓</span></a>
     </section>
 
-    <div class="services">
+    <div id="services" class="services">
       <form class="service receive" novalidate @submit.prevent="openEnvelope">
         <h2>拆一封信</h2>
         <label for="letter-code">输入信封编号，拆开写给你的信。</label>
@@ -73,6 +67,12 @@ function openEnvelope() {
         <RouterLink class="mail-link" to="/public">走进公共信箱 <ArrowIcon :size="17" /></RouterLink>
       </section>
     </div>
+    <footer class="site-foot">
+      <div><strong>信笺</strong><p>Co-authors · zhangby619 &amp; codex &amp; chatgpt 6.2 astra</p></div>
+      <div><a href="https://github.com/BoyangZhang619/letter">查看 GitHub 源码 ↗</a>
+      <button type="button" @click="privacyOpen=true">点击查看为何加密安全</button></div>
+    </footer>
+    <PrivacyNote v-if="privacyOpen" @close="privacyOpen=false"/>
   </div>
 </template>
 
@@ -81,35 +81,6 @@ function openEnvelope() {
   max-width: 78rem;
   margin-inline: auto;
   padding: 0 var(--page-gutter) 3rem;
-}
-
-.masthead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 5.5rem;
-  border-bottom: 3px double var(--ink-primary);
-
-  nav { display: flex; gap: clamp(1.3rem, 3vw, 2.4rem); }
-  nav a { padding-block: 0.65rem; font-size: var(--fs-sm); text-decoration: none; }
-  nav a:hover { text-decoration: underline; }
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.7rem;
-  text-decoration: none;
-  font: 600 1.8rem/1 var(--font-display);
-  letter-spacing: 0.1em;
-}
-
-.brand-mark {
-  padding: 4px;
-  border: 1px solid var(--accent-seal);
-  outline: 1px solid var(--accent-seal);
-  outline-offset: 2px;
-  color: var(--accent-seal);
 }
 
 .desk {
@@ -221,4 +192,17 @@ function openEnvelope() {
   .mailbox { border-left: 0; border-top: 1px solid var(--border-crease); }
   .mail-link { margin-top: 0.5rem; }
 }
+
+.desk { min-height:100svh; position:relative; padding-block:clamp(2rem,7vw,5rem) 6rem; }
+.desk::after { content:''; position:absolute; top:1.15rem; right:0; width:clamp(3rem,11vw,8rem); aspect-ratio:1; background:var(--accent-seal); mask:url('../assets/ornaments/filigree.png') center / contain; transform:rotate(90deg); opacity:.32; pointer-events:none; }
+.desk::before { content:''; position:absolute; inset:1rem 0; border-block:3px double var(--foil-highlight); pointer-events:none; }
+.intro .desk-name { margin:0 0 1.5rem; padding-bottom:.45rem; border-bottom:1px solid var(--foil-highlight); width:max-content; color:var(--accent-seal); }
+.desk-next { position:absolute; left:50%; transform:translateX(-50%); bottom:2.5rem; width:max-content; color:var(--accent-seal); padding:.5rem; }
+.desk-next span { margin-left:.5rem; }
+.services { min-height:48svh; align-content:center; scroll-margin-top:1rem; }
+.site-foot { display:flex; justify-content:space-between; flex-wrap:wrap; gap:1.25rem; border-top:3px double var(--foil-highlight); padding:2rem clamp(.6rem,2vw,1.5rem) 1rem; font-size:.88rem; background:var(--bg-paper) url('../assets/paper-grain.png'); }
+.site-foot strong { font:1.5rem var(--font-display); }
+.site-foot a,.site-foot button { display:block; margin-bottom:.65rem; color:var(--accent-seal); }
+.site-foot button { padding:0; border:0; background:none; text-decoration:underline; }
+@media(max-width:680px){ .desk{padding-block:2.5rem 5rem} .desk-next{bottom:1.9rem} }
 </style>

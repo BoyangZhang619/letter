@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { getFinish } from '@/types/envelope'
-const props = defineProps<{ encrypted?: boolean; finish?: string }>()
-const palette = computed(() => getFinish(props.finish))
+const props = defineProps<{ encrypted?: boolean; finish?: string; waxColor?: string }>()
+const palette = computed(() => ({ ...getFinish(props.finish), wax: props.waxColor || getFinish(props.finish).wax }))
 </script>
 
 <template>

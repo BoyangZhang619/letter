@@ -150,7 +150,7 @@ export const useLetterStore = defineStore('letter', () => {
 
   /** 修改活跃草稿字段（不包含密钥），触发本地暂存防抖 */
   function updateActiveDraft(
-    patch: Partial<Pick<LetterDraft, 'finish' | 'envelopeDesign' | 'recipient' | 'body' | 'format' | 'signature' | 'date' | 'isPublic' | 'isEncrypted'>>,
+    patch: Partial<Pick<LetterDraft, 'decoration' | 'finish' | 'envelopeDesign' | 'recipient' | 'fontEn' | 'fontZh' | 'body' | 'format' | 'signature' | 'date' | 'isPublic' | 'isEncrypted'>>,
   ) {
     const code = activeCode.value
     if (!code) return

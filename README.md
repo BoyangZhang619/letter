@@ -56,3 +56,5 @@ python tests/local_flow.py
 ## 信封款式迁移
 
 已有数据库更新本版本时，执行 `npm run db:migrate:local`。远端 D1 使用 `npm run db:migrate:remote`。迁移 `0002_envelope_design.sql` 会为已有信件补上默认封套，迁移 `0003_envelope_finish.sql` 会补上默认的双线压印工艺。部署新版 Worker 前应先应用迁移。
+
+新版装帧把纸色、边框、花纹和泥印分开选择，花纹与泥印颜色支持透明度。已有 D1 在更新 Worker 前需要应用 `0004_envelope_decoration.sql`。拆信后的羽毛菜单可以导出完整信纸 PNG；Markdown 信件的 TXT 保留 Markdown 原文。分享明信片则使用所选古诗或自写题字。

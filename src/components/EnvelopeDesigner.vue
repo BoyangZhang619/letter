@@ -1,12 +1,19 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import EnvelopePreview from './EnvelopePreview.vue'
-import { ENVELOPE_DESIGNS, FINISHES, type EnvelopeDesign, type EnvelopeFinish } from '@/types/envelope'
+import { ENVELOPE_DESIGNS, FINISHES, MOTIFS, SEALS, getEnvelopeDesign, getFinish, type EnvelopeDecoration, type EnvelopeDesign, type EnvelopeFinish } from '@/types/envelope'
 
-const props = defineProps<{ selected: EnvelopeDesign; recipient: string; finish: EnvelopeFinish; encrypted: boolean; editing?: boolean }>()
-const emit = defineEmits<{ confirm: [design: EnvelopeDesign, finish: EnvelopeFinish]; close: [] }>()
+const props = defineProps<{ selected: EnvelopeDesign; decoration?: EnvelopeDecoration; recipient: string; finish: EnvelopeFinish; encrypted: boolean; editing?: boolean }>()
+const emit = defineEmits<{ confirm: [design: EnvelopeDesign, finish: EnvelopeFinish, decoration: EnvelopeDecoration]; close: [] }>()
 const selected = ref(props.selected)
 const finish = ref(props.finish)
+const custom = ref<EnvelopeDecoration>({ ...props.decoration })
+function setColor(field: 'motifColor' | 'waxColor', value: string, alpha: number) {
+  custom.value = { ...custom.value, [field]: value.slice(0,7) + Math.round(alpha).toString(16).padStart(2,'0') }
+}
+function opacity(color?: string) {
+  return color ? parseInt(color.slice(7), 16) : 255
+}
 const dialog = ref<HTMLDialogElement>()
 const focusBefore = document.activeElement as HTMLElement | null
 
@@ -29,11 +36,23 @@ function close() {
     </header>
     <div class="designer__body">
       <section class="designer__preview" aria-label="信封效果">
-        <EnvelopePreview :finish="finish" :encrypted="encrypted" :design="selected" :recipient="recipient" />
+        <EnvelopePreview :finish="finish" :decoration="custom" :encrypted="encrypted" :design="selected" :recipient="recipient" />
         <label class="finish-choice">封缄工艺
           <select v-model="finish"><option v-for="item in FINISHES" :key="item.id" :value="item.id">{{ item.label }}</option></select>
         </label>
-        <p>{{ ENVELOPE_DESIGNS.find(item => item.id === selected)?.detail }}</p>
+        <div class="custom-decoration">
+          <label>花纹<select v-model="custom.motif" aria-label="花纹"><option :value="undefined">随纸色</option><option v-for="(name,id) in MOTIFS" :key="id" :value="id">{{ name }}</option></select></label>
+          <label>泥印图案<select v-model="custom.seal" aria-label="泥印图案"><option :value="undefined">随加密状态</option><option v-for="(name,id) in SEALS" :key="id" :value="id">{{ name }}</option></select></label>
+          <label>花纹颜色<input type="color" :value="custom.motifColor?.slice(0,7) ?? getEnvelopeDesign(selected).accent"
+            @input="setColor('motifColor', ($event.target as HTMLInputElement).value, opacity(custom.motifColor))" /></label>
+          <label>花纹不透明度<input type="range" min="0" max="255" :value="opacity(custom.motifColor)"
+            @input="setColor('motifColor', custom.motifColor ?? getEnvelopeDesign(selected).accent, Number(($event.target as HTMLInputElement).value))" /></label>
+          <label>泥印颜色<input type="color" :value="custom.waxColor?.slice(0,7) ?? getFinish(finish).wax"
+            @input="setColor('waxColor', ($event.target as HTMLInputElement).value, opacity(custom.waxColor))" /></label>
+          <label>泥印不透明度<input type="range" min="0" max="255" :value="opacity(custom.waxColor)"
+            @input="setColor('waxColor', custom.waxColor ?? getFinish(finish).wax, Number(($event.target as HTMLInputElement).value))" /></label>
+          <button class="btn btn--ghost btn--sm" type="button" @click="custom = {}">恢复默认纹样与颜色</button>
+        </div>
       </section>
       <fieldset class="designer__options">
         <legend>信封款式</legend>
@@ -47,7 +66,7 @@ function close() {
     </div>
     <footer class="designer__footer">
       <button class="btn btn--ghost" type="button" @click="close">返回修改</button>
-      <button class="btn btn--primary" type="button" @click="emit('confirm', selected, finish)">{{ editing ? '应用装帧' : '确认款式并封缄' }}</button>
+      <button class="btn btn--primary" type="button" @click="emit('confirm', selected, finish, custom)">{{ editing ? '应用装帧' : '确认款式并封缄' }}</button>
     </footer>
   </dialog>
 </template>
@@ -122,4 +141,8 @@ function close() {
 }
 .finish-choice { display:flex; align-items:center; justify-content:center; gap:.75rem; margin-top:1.2rem; font-size:.9rem; }
 .finish-choice select { color:var(--ink-primary); background:var(--bg-paper); border:1px solid var(--border-crease); padding:.55rem; }
+.custom-decoration { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; margin-top:1rem; text-align:left; }
+.custom-decoration label { display:grid; gap:.35rem; font-size:.85rem; }
+.custom-decoration input,.custom-decoration select { width:100%; min-width:0; accent-color:var(--accent-seal); }
+.custom-decoration button { grid-column:1/-1; }
 </style>

@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { getEnvelopeDesign } from '@/types/envelope'
+import { getEnvelopeDesign, type EnvelopeDecoration } from '@/types/envelope'
 
-const props = defineProps<{ design?: string; finish?: string }>()
-const motif = computed(() => getEnvelopeDesign(props.design).motif)
+const props = defineProps<{ design?: string; decoration?: EnvelopeDecoration; finish?: string }>()
+const motif = computed(() => props.decoration?.motif ?? getEnvelopeDesign(props.design).motif)
 </script>
 
 <template>
-  <span class="envelope-ornament" :class="['envelope-ornament--' + motif, 'finish-' + (finish || 'classic')]" aria-hidden="true">
+  <span class="envelope-ornament" :class="['envelope-ornament--' + motif, 'finish-' + (finish || 'classic')]" :style="{ '--motif-color': decoration?.motifColor }" aria-hidden="true" >
     <i></i><i></i><b></b><b></b>
   </span>
 </template>
@@ -30,7 +30,7 @@ const motif = computed(() => getEnvelopeDesign(props.design).motif)
     position: absolute;
     width: 45%;
     aspect-ratio: 1;
-    background: var(--accent-seal);
+    background: var(--motif-color, var(--accent-seal));
     opacity: 0.21;
     mask-size: contain;
     mask-repeat: no-repeat;

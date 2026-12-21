@@ -93,7 +93,7 @@ header small { flex:1; font-size:.75rem; color:var(--ink-secondary); }
 .panes { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr); }
 .markdown { grid-template-columns:repeat(2,minmax(0,1fr)); }
 textarea,.preview { min-width:0; min-height:0; overflow:auto; border:0; resize:none; padding:clamp(1.4rem,4vw,4rem); }
-textarea { width:100%; height:100%; background:transparent; color:inherit; font:1.2rem/2 var(--font-display); outline-offset:-3px; }
+textarea { width:100%; height:100%; background:transparent; color:inherit; font:1.2rem/2 var(--letter-font,var(--font-display)); outline-offset:-3px; }
 .markdown textarea { font:1rem/1.95 var(--font-mono); }
 textarea,.preview {
   --rule-height: 2.4rem;

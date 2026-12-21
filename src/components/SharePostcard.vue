@@ -1,19 +1,46 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import riverPrint from '@/assets/river-print.webp'
 import cornerPrint from '@/assets/ornaments/filigree.png'
 import grain from '@/assets/paper-grain.png'
 import { getEnvelopeDesign, getFinish } from '@/types/envelope'
 import { formatDotDate } from '@/utils/format'
+import { downloadBlob } from '@/utils/envelopePrint'
 
 const props = defineProps<{ code: string; sealedAt: string | null; design?: string; finish?: string }>()
 const router = useRouter()
 const busy = ref(false)
 const error = ref('')
+const editor = ref<HTMLDialogElement>()
+const quotes = [
+  { text: '海上生明月，天涯共此时。', source: '张九龄《望月怀远》' },
+  { text: '江南无所有，聊赠一枝春。', source: '陆凯《赠范晔诗》' },
+  { text: '何当共剪西窗烛，却话巴山夜雨时。', source: '李商隐《夜雨寄北》' },
+  { text: '但愿人长久，千里共婵娟。', source: '苏轼《水调歌头》' },
+]
+const selected = ref(0)
+const custom = ref('')
+const song = '"ZCOOL XiaoWei","Songti SC",SimSun,serif'
+
+function wrapLine(ctx: CanvasRenderingContext2D, text: string, width: number) {
+  const segments = new Intl.Segmenter('zh', { granularity:'grapheme' }).segment(text)
+  const rows: string[] = []
+  let row = ''
+  for (const { segment } of segments) {
+    if (row && ctx.measureText(row + segment).width > width && !'，。！？、；：）』」'.includes(segment)) {
+      rows.push(row)
+      row = ''
+    }
+    row += segment
+  }
+  if (row) rows.push(row)
+  return rows
+}
 
 async function download() {
   if (busy.value) return
+  const quote = selected.value === -1 ? { text: custom.value.trim(), source: '' } : quotes[selected.value]!
+  if (!quote.text) { error.value = '请写下一句题字。'; return }
   busy.value = true
   error.value = ''
   try {
@@ -24,7 +51,7 @@ async function download() {
     qr.addData(url.href, 'Byte')
     qr.make()
 
-    const [art, corner, texture] = await Promise.all([riverPrint, cornerPrint, grain].map(async src => {
+    const [corner, texture] = await Promise.all([cornerPrint, grain].map(async src => {
       const image = new Image()
       image.src = src
       await image.decode()
@@ -66,8 +93,28 @@ async function download() {
     ctx.setLineDash([])
     ctx.strokeRect(25.5, 25.5, 1029, 669)
     ctx.strokeRect(32.5, 32.5, 1015, 655)
-    ctx.drawImage(art, 0, 0, art.width, art.height, 64, 126, 570, 400)
+    await document.fonts.load('48px "ZCOOL XiaoWei"', quote.text)
     ctx.strokeRect(63.5, 125.5, 571, 401)
+    ctx.strokeRect(73.5, 135.5, 551, 381)
+    ctx.save()
+    ctx.fillStyle = design.ink
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    let fontSize = 52
+    ctx.font = fontSize + 'px ' + song
+    let lines = wrapLine(ctx,quote.text,460)
+    while (lines.length * fontSize * 1.45 > 284 && fontSize > 20) {
+      fontSize -= 2
+      ctx.font = fontSize + 'px ' + song
+      lines = wrapLine(ctx,quote.text,460)
+    }
+    lines.forEach((line,index) => ctx.fillText(line,349,309 + (index - (lines.length-1)/2)*fontSize*1.45, 476))
+    if (quote.source) {
+      ctx.font = '22px ' + song
+      ctx.fillStyle = design.accent
+      ctx.fillText(quote.source,349,476,476)
+    }
+    ctx.restore()
     ctx.fillStyle = design.accent
     ctx.font = 'bold 40px "Songti SC", SimSun, serif'
     ctx.fillText('信 笺', 108, 90)
@@ -77,9 +124,10 @@ async function download() {
     ctx.font = '26px "Songti SC", SimSun, serif'
     ctx.fillText('扫码拆信', 720, 135)
     const count = qr.getModuleCount()
-    const cell = Math.floor(300 / (count + 8))
+    const quiet = 6
+    const cell = Math.floor(324 / (count + quiet * 2))
     if (cell < 1) throw new Error()
-    const size = (count + 8) * cell
+    const size = (count + quiet * 2) * cell
     const left = Math.round(841 - size / 2)
     const top = Math.round(320 - size / 2)
     const darkPaper = design.id === 'nocturne' || design.id === 'garnet'
@@ -91,7 +139,7 @@ async function download() {
     ctx.fillStyle = darkPaper ? design.paper : design.ink
     for (let row = 0; row < count; row++) {
       for (let col = 0; col < count; col++) {
-        if (qr.isDark(row, col)) ctx.fillRect(left + (col + 4) * cell, top + (row + 4) * cell, cell, cell)
+        if (qr.isDark(row, col)) ctx.fillRect(left + (col + quiet) * cell, top + (row + quiet) * cell, cell, cell)
       }
     }
     ctx.fillStyle = design.ink
@@ -108,13 +156,8 @@ async function download() {
     }
     const blob = await new Promise<Blob>((resolve, reject) =>
       canvas.toBlob(value => value ? resolve(value) : reject(new Error()), 'image/png'))
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = '信笺-' + props.code + '.png'
-    document.body.append(link)
-    link.click()
-    link.remove()
-    setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+    downloadBlob(blob, '明信片-' + props.code + '.png')
+    editor.value?.close()
   } catch {
     error.value = '图片生成失败，请重试。'
   } finally {
@@ -125,10 +168,23 @@ async function download() {
 
 <template>
   <aside class="postcard">
-    <button class="btn btn--ghost" type="button" :disabled="busy" @click="download">
-      {{ busy ? '正在制作明信片……' : '导出二维码明信片' }}
-    </button>
-    <p v-if="error" role="alert">{{ error }}</p>
+    <button class="btn btn--ghost" type="button" @click="error=''; editor?.showModal()">导出二维码明信片</button>
+    <Teleport to="body">
+      <dialog ref="editor" class="postcard-editor" aria-labelledby="postcard-title">
+        <h2 id="postcard-title">明信片题字</h2>
+        <form @submit.prevent="download">
+          <label>选择诗句<select v-model="selected" aria-label="选择诗句">
+            <option v-for="(quote,index) in quotes" :key="quote.text" :value="index">{{ quote.text }}</option>
+            <option :value="-1">自写一句</option>
+          </select></label>
+          <label v-if="selected === -1">题字<input v-model="custom" maxlength="96" required aria-label="题字" /></label>
+          <blockquote>{{ selected === -1 ? custom : quotes[selected]?.text }}</blockquote>
+          <p v-if="error" role="alert">{{ error }}</p>
+          <footer><button class="btn btn--ghost" type="button" @click="editor?.close()">返回</button>
+            <button class="btn btn--primary" :disabled="busy">{{ busy ? '正在绘制…' : '保存明信片 PNG' }}</button></footer>
+        </form>
+      </dialog>
+    </Teleport>
   </aside>
 </template>
 
@@ -141,4 +197,11 @@ async function download() {
   border-top: 3px double var(--foil-highlight);
 }
 .postcard p { color: var(--danger); margin-top: 0.5rem; }
+.postcard-editor { width:min(30rem,calc(100% - 2rem)); max-height:calc(100dvh - 2rem); margin:auto; padding:1.5rem; background:var(--bg-paper) url('../assets/paper-grain.png'); color:var(--ink-primary); border:3px double var(--foil-highlight); }
+.postcard-editor::backdrop { background:#272e2580; }
+.postcard-editor form,.postcard-editor label { display:grid; gap:.7rem; min-width:0; }
+.postcard-editor form { margin-top:1rem; }
+.postcard-editor :is(input,select) { min-width:0; width:100%; padding:.6rem; border:1px solid var(--border-crease); background:var(--bg-paper-soft); }
+.postcard-editor blockquote { padding:1rem; border-block:1px solid var(--border-crease); font:1.15rem/1.8 "ZCOOL XiaoWei",SimSun,serif; overflow-wrap:anywhere; }
+.postcard-editor footer { display:flex; gap:.5rem; justify-content:flex-end; }
 </style>

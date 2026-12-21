@@ -57,12 +57,6 @@ async function copyDraftLink() {
 
 <template>
   <div class="save">
-    <div class="save__bar">
-      <RouterLink to="/" class="text-link">
-        <ArrowIcon direction="left" :size="16" />
-        回到首页
-      </RouterLink>
-    </div>
 
     <!-- 编号格式不合法 -->
     <section v-if="!codeValid" class="voucher paper-card save__invalid">
@@ -182,6 +176,7 @@ async function copyDraftLink() {
         </button>
       </div>
     </section>
+    <RouterLink to="/" class="text-link save__home">回到首页</RouterLink>
   </div>
 </template>
 
@@ -193,10 +188,6 @@ async function copyDraftLink() {
   max-width: 60rem;
   margin-inline: auto;
   padding: var(--space-6) var(--page-gutter) var(--space-9);
-}
-
-.save__bar {
-  margin-bottom: var(--space-5);
 }
 
 .voucher {
@@ -366,4 +357,5 @@ async function copyDraftLink() {
   text-align: center;
   color: var(--accent-seal);
 }
+.save__home { display:flex; width:max-content; margin:1rem auto 0; }
 </style>

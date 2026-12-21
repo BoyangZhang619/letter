@@ -1,4 +1,4 @@
-import type { EnvelopeDesign, EnvelopeFinish } from './envelope'
+import type { EnvelopeDecoration, EnvelopeDesign, EnvelopeFinish } from './envelope'
 
 /** 草稿 / 已封缄 */
 export type LetterStatus = 'draft' | 'sealed'
@@ -9,6 +9,8 @@ export type LetterFormat = 'plain' | 'markdown'
 export interface LetterContent {
   recipient: string
   body: string
+  fontZh?: string
+  fontEn?: string
   format?: LetterFormat
   signature: string
   date: string
@@ -34,11 +36,14 @@ export interface CipherPayload {
 
 /** Pinia 本地持久化的草稿（密钥不包含在内，永不落盘） */
 export interface LetterDraft {
+  decoration?: EnvelopeDecoration
   finish?: EnvelopeFinish
   envelopeDesign?: EnvelopeDesign
   letterCode: string
   recipient: string
   body: string
+  fontZh?: string
+  fontEn?: string
   format?: LetterFormat
   signature: string
   date: string
@@ -51,6 +56,7 @@ export interface LetterDraft {
 
 /** 服务端 / 演示样张中的一封信（Worker 联调契约） */
 export interface LetterRecord {
+  decoration?: EnvelopeDecoration
   finish?: EnvelopeFinish
   envelopeDesign?: EnvelopeDesign
   letterCode: string
@@ -71,6 +77,7 @@ export interface LetterRecord {
 
 /** 公共信箱列表项：加密信不返回预览 */
 export interface PublicLetterSummary {
+  decoration?: EnvelopeDecoration
   finish?: EnvelopeFinish
   envelopeDesign?: EnvelopeDesign
   letterCode: string
@@ -84,6 +91,7 @@ export interface PublicLetterSummary {
 
 /** 暂存 / 封缄时提交给 Worker 的载荷 */
 export interface LetterDraftPayload {
+  decoration?: EnvelopeDecoration
   finish?: EnvelopeFinish
   envelopeDesign?: EnvelopeDesign
   isPublic: boolean

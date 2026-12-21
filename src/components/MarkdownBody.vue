@@ -20,7 +20,11 @@ const rendered = computed(() => markdown.render(props.source))
 .markdown-body {
   min-width: 0;
   overflow-wrap: anywhere;
-  font: var(--fs-md)/1.9 var(--font-display);
+  color: var(--ink-primary);
+  font: var(--fs-md)/1.9 var(--letter-font,var(--font-display));
+  :deep(:is(h1,h2,h3,h4,h5,h6)) { color:var(--ink-primary); font-family:inherit; line-height:1.35; }
+  :deep(h4), :deep(h5), :deep(h6) { font-size:1em; }
+  :deep(:is(code,pre,th,td,em,strong,li)) { color:inherit; }
 
   :deep(> * + *) { margin-top: 0.8em; }
   :deep(h1) { font-size: 1.65em; }
