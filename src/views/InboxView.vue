@@ -208,6 +208,7 @@ function focusHeading() {
     const el = document.getElementById(titleId.value)
     if (!el) return
     el.focus({ preventScroll: true })
+    if (el.getBoundingClientRect().top >= 0 && el.getBoundingClientRect().bottom <= window.innerHeight) return
     el.scrollIntoView({
       block: 'start',
       behavior: prefersReducedMotion ? 'auto' : 'smooth',
@@ -217,7 +218,7 @@ function focusHeading() {
 </script>
 
 <template>
-  <div class="inbox">
+  <div class="inbox" :class="{ 'inbox--reading':stage === 'opened' }">
     <button class="quill" type="button" popovertarget="inbox-actions" aria-label="信封选项" title="信封选项">
       <svg viewBox="0 0 48 48" width="38" height="38" fill="none" aria-hidden="true">
         <path d="M9 38C10 23 19 8 39 4C39 12 36 18 32 22L26 24L29 24Q22 34 9 38Z" fill="currentColor" opacity=".86"/>
@@ -359,6 +360,14 @@ function focusHeading() {
   margin-inline: auto;
   padding: var(--space-6) var(--page-gutter) var(--space-9);
 }
+
+.inbox--reading {
+  min-height:100dvh;
+  display:flex;
+  flex-direction:column;
+  padding-block:var(--space-6);
+}
+.inbox--reading > .letter { flex:none; margin-block:auto; }
 
 .quill {
   position:fixed; z-index:5; bottom:max(1rem,env(safe-area-inset-bottom)); right:max(1rem,env(safe-area-inset-right));

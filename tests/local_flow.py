@@ -48,8 +48,8 @@ def start(stack, args, env, url):
 def verify(browser, origin, temp):
     page = browser.new_page(reduced_motion="reduce")
     page.goto(origin)
-    page.get_by_role("button",name="点击查看为何加密安全").click()
-    expect(page.locator(".privacy .katex")).to_be_visible()
+    page.get_by_role("button",name="安全详情").click()
+    expect(page.get_by_role("heading",name="安全详情")).to_be_visible()
     page.get_by_role("button",name="关闭",exact=True).click()
     expect(page.locator(".privacy")).to_have_count(0)
     legacy_payload = {"isPublic": False, "hasPassword": False,
@@ -91,7 +91,7 @@ def verify(browser, origin, temp):
         page.get_by_label("正文格式").select_option("markdown")
         page.set_viewport_size({"width":390 if encrypted else 1440,"height":900})
         open_editor()
-        body = "**江上来信**"
+        body = "  **江上来信**\n\n\n  见字如面"
         page.get_by_label("信件正文").fill(body)
         preview = page.get_by_role("region", name="实时预览", include_hidden=True)
         if encrypted:
@@ -114,7 +114,7 @@ def verify(browser, origin, temp):
             expect(page.get_by_label("信件正文")).to_be_visible()
         close_editor()
         page.get_by_placeholder("署名", exact=True).fill("落款测试")
-        page.wait_for_function("text => JSON.stringify(localStorage).includes(text)", arg=body)
+        page.wait_for_function("text => Object.keys(localStorage).some(k => k.startsWith('letter:draft:v2:') && JSON.parse(localStorage[k]).body === text)", arg=body)
         page.locator(".switch").nth(0).click()
         if encrypted:
             page.locator(".switch").nth(1).click()
@@ -133,7 +133,7 @@ def verify(browser, origin, temp):
         page.locator(".dock__seal").click()
         designer = page.get_by_role("dialog")
         expect(designer).to_be_visible()
-        expect(designer.get_by_role("radio")).to_have_count(6)
+        expect(designer.locator(".designer__options").get_by_role("radio")).to_have_count(6)
         design = "garnet" if encrypted else "herbarium"
         designer.locator('input[value="' + design + '"]').check()
         # Native dialog traps focus and Escape returns to the editor.
@@ -145,11 +145,12 @@ def verify(browser, origin, temp):
             page.set_viewport_size({"width": width, "height": 960})
             assert designer.evaluate("el => el.scrollWidth <= el.clientWidth")
         chosen_finish = "gilt" if encrypted else "lace"
-        designer.get_by_label("封缄工艺").select_option(chosen_finish)
-        designer.get_by_label("花纹", exact=True).select_option("waves")
-        designer.get_by_label("泥印图案").select_option("wheat")
-        designer.get_by_label("泥印颜色").evaluate("el => { el.value = '#4c5169'; el.dispatchEvent(new Event('input')); }")
-        designer.get_by_label("泥印不透明度").evaluate("el => { el.value = '200'; el.dispatchEvent(new Event('input')); }")
+        designer.get_by_role("group",name="封缄工艺").get_by_role("radio",name="鎏金角花" if encrypted else "青铜蕾丝").check()
+        designer.get_by_role("group",name="花纹",exact=True).get_by_role("radio",name="海浪").check()
+        designer.get_by_role("group",name="泥印图案").get_by_role("radio",name="麦穗").check()
+        designer.get_by_label("泥印颜色 RGB").fill("#4c5169")
+        designer.get_by_label("泥印颜色 RGB").press("Enter")
+        designer.get_by_label("泥印颜色不透明度").evaluate("el => { el.value = '200'; el.dispatchEvent(new Event('input')); }")
         designer.get_by_role("button", name="确认款式并封缄").click()
         if encrypted:
             expect(page.get_by_role("alert")).to_contain_text("尚未确认")
@@ -199,6 +200,11 @@ def verify(browser, origin, temp):
             reader.get_by_role("button", name="拆封阅读").click()
         expect(reader.locator(".markdown-body strong")).to_have_text("江上来信")
         expect(reader.locator(".letter")).to_have_css("background-color", expected_paper)
+        box = reader.locator(".letter.paper-card").bounding_box()
+        viewport_height = reader.evaluate("innerHeight")
+        assert abs(box["y"] + box["height"]/2 - viewport_height/2) < 3
+        assert reader.locator(".markdown-body .letter-gap").count() == 1
+        assert reader.locator(".markdown-body p").first.text_content().startswith("\u00a0\u00a0")
         text_color = reader.locator(".markdown-body strong").evaluate("el => getComputedStyle(el).color")
         assert text_color == ("rgb(246, 234, 210)" if encrypted else "rgb(45, 70, 58)")
         assert "KaiTi" in reader.locator(".markdown-body").evaluate("el => getComputedStyle(el).fontFamily")
