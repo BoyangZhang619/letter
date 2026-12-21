@@ -86,9 +86,11 @@ def verify(browser, origin, temp):
     close_editor()
     for encrypted in (False, True):
         page.goto(origin + "/write")
-        page.get_by_label("中文字体").select_option("kai")
-        page.get_by_label("英文字体").select_option("mono")
-        page.get_by_label("正文格式").select_option("markdown")
+        page.get_by_role("button",name="中文字体：宋体").click()
+        page.get_by_role("dialog",name="中文字体").get_by_role("button",name="楷体",exact=True).click()
+        page.get_by_role("button",name="英文字体：Georgia").click()
+        page.get_by_role("dialog",name="英文字体").get_by_role("button",name="Courier",exact=True).click()
+        page.get_by_role("group",name="正文格式").get_by_role("radio",name="Markdown").check()
         page.set_viewport_size({"width":390 if encrypted else 1440,"height":900})
         open_editor()
         body = "  **江上来信**\n\n\n  见字如面"

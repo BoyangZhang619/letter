@@ -201,7 +201,7 @@ async function download() {
 .postcard-editor::backdrop { background:#272e2580; }
 .postcard-editor form,.postcard-editor label { display:grid; gap:.7rem; min-width:0; }
 .postcard-editor form { margin-top:1rem; }
-.postcard-editor :is(input,select) { min-width:0; width:100%; padding:.6rem; border:1px solid var(--border-crease); background:var(--bg-paper-soft); }
+.postcard-editor :is(input,select) { min-width:0; width:100%; padding:.65rem; border:1px solid var(--border-crease); border-bottom:3px double var(--foil-highlight); border-radius:0; font:1rem var(--font-display); background:var(--bg-paper-soft) url('../assets/paper-grain.png'); }
 .postcard-editor blockquote { padding:1rem; border-block:1px solid var(--border-crease); font:1.15rem/1.8 "ZCOOL XiaoWei",SimSun,serif; overflow-wrap:anywhere; }
 .postcard-editor footer { display:flex; gap:.5rem; justify-content:flex-end; }
 </style>

@@ -371,8 +371,8 @@ function focusHeading() {
 
 .quill {
   position:fixed; z-index:5; bottom:max(1rem,env(safe-area-inset-bottom)); right:max(1rem,env(safe-area-inset-right));
-  display:grid; place-items:center; width:3.25rem; height:3.25rem; background:var(--bg-paper);
-  color:var(--accent-seal); border:1px solid var(--border-crease); box-shadow:var(--shadow-paper);
+  display:grid; place-items:center; width:3.25rem; height:3.25rem; background:var(--bg-paper) url('../assets/paper-grain.png');
+  color:var(--accent-seal); border:3px double var(--foil-highlight); box-shadow:var(--shadow-paper);
 }
 .inbox-actions {
   position:fixed; inset:auto max(1rem,env(safe-area-inset-right)) calc(max(1rem,env(safe-area-inset-bottom)) + 3.7rem) auto;

@@ -6,7 +6,9 @@ import { ApiError } from '@/api/client'
 import { sealLetter } from '@/api/letters'
 import EnvelopeDesigner from '@/components/EnvelopeDesigner.vue'
 import { isEnvelopeDesign, isEnvelopeFinish, getEnvelopeDesign, getFinish, type EnvelopeDecoration, type EnvelopeFinish, type EnvelopeDesign } from '@/types/envelope'
-import { chineseFonts, englishFonts, fontStyle } from '@/utils/letterFonts'
+import FontSpecimen from '@/components/FontSpecimen.vue'
+import PrintChoices from '@/components/PrintChoices.vue'
+import { fontStyle } from '@/utils/letterFonts'
 import FocusEditor from '@/components/FocusEditor.vue'
 import EnvelopePreview from '@/components/EnvelopePreview.vue'
 import type { LetterContent, LetterFormat, LetterDraftPayload } from '@/types/letter'
@@ -291,7 +293,7 @@ async function handleSeal(confirmed = false) {
         <div class="proof__meta"><span>封套样张</span><button @click="copyCode" :aria-label="copied ? '已复制编号' : '复制编号'">{{ copied ? '已复制' : code }}</button></div>
         <EnvelopePreview :design="envelopeDesign" :decoration="decoration" :finish="finish" :recipient="recipient" :encrypted="isEncrypted"/>
         <h2>{{ getEnvelopeDesign(envelopeDesign).name }}</h2>
-        <p>{{ getFinish(finish).label }} · {{ isEncrypted ? '盘蛇蜡印' : '麦穗蜡印' }}</p>
+        <p>{{ getFinish(finish).label }} · {{ (decoration.seal ? decoration.seal === 'serpent' : isEncrypted) ? '盘蛇蜡印' : '麦穗蜡印' }}</p>
         <button class="btn btn--ghost" :disabled="sealing || !!pending" @click="adjusting = true; designerOpen = true">调整封套与封蜡</button>
       </section>
       <section class="register" aria-labelledby="settings-title">
@@ -301,26 +303,30 @@ async function handleSeal(confirmed = false) {
           <label>收信人<input v-model="recipient" maxlength="30" placeholder="收信人称呼（可不填）"/></label>
           <label>寄信人<input v-model="signature" maxlength="24" placeholder="署名"/></label>
           <label>落款日期<input v-model="date" maxlength="40" placeholder="日期"/></label>
-          <label>中文字体<select v-model="fontZh"><option v-for="(font,id) in chineseFonts" :value="id" :key="id">{{ font.name }}</option></select></label>
-          <label>英文字体<select v-model="fontEn"><option v-for="(font,id) in englishFonts" :value="id" :key="id">{{ font.name }}</option></select></label>
-          <label>正文格式<select v-model="format"><option value="plain">纯文本</option><option value="markdown">Markdown</option></select></label>
+        </fieldset>
+        <fieldset class="type-settings" :disabled="sealing || !!pending">
+          <FontSpecimen v-model="fontZh" language="zh"/>
+          <FontSpecimen v-model="fontEn" language="en"/>
+          <PrintChoices v-model="format" class="format-strip" label="正文格式" :choices="[{value:'plain',label:'纯文本'}, {value:'markdown',label:'Markdown'}]"/>
         </fieldset>
         <div class="manuscript">
-          <div><h2>信件正文</h2><small>{{ store.countCharacters(body) }} 字 · {{ format === 'markdown' ? 'Markdown' : '纯文本' }}</small></div>
+          <div class="manuscript-label"><svg aria-hidden="true" viewBox="0 0 40 44" width="34" height="40" fill="none" stroke="currentColor">
+            <path d="M6 6h21l6 6v26H6z M26 6v7h7 M10 19h18 M10 24h18 M10 29h12 M3 10v31h26"/>
+          </svg><div><h2>信件正文</h2><small>{{ store.countCharacters(body) }} 字 · {{ format === 'markdown' ? 'Markdown' : '纯文本' }}</small></div></div>
           <button class="btn btn--primary" :disabled="sealing || !!pending" @click="focusing = true">编辑正文 <ArrowIcon :size="16"/></button>
         </div>
         <fieldset class="delivery" :disabled="sealing || !!pending"><legend>投递方式</legend>
-          <label class="switch"><input type="checkbox" v-model="isPublic"/>公开投递</label>
-          <label class="switch"><input type="checkbox" v-model="isEncrypted"/>密钥加密</label>
+          <label class="switch"><input type="checkbox" v-model="isPublic"/><i aria-hidden="true"></i>公开投递</label>
+          <label class="switch"><input type="checkbox" v-model="isEncrypted"/><i aria-hidden="true"></i>密钥加密</label>
           <div v-if="isEncrypted && encryptionKey" class="key">
             <label for="encryption-key">拆信密钥</label>
             <input id="encryption-key" :value="encryptionKey" readonly autocomplete="off" spellcheck="false" @focus="($event.target as HTMLInputElement).select()"/>
-            <button type="button" @click="copyKey">{{ copiedKey ? '已复制' : '复制密钥' }}</button>
+            <button class="btn btn--ghost btn--sm" type="button" @click="copyKey">{{ copiedKey ? '已复制' : '复制密钥' }}</button>
             <small>请在封缄前保存这串密钥，另行交给收信人。刷新或关闭页面会清除密钥和未投递的加密草稿。</small>
           </div>
         </fieldset>
         <p v-if="formError" role="alert">{{ formError }}</p><p v-if="sealNotice" role="status">{{ sealNotice }}</p>
-        <footer><small>封缄后不可修改</small><button class="btn btn--primary dock__seal" :disabled="sealing" @click="handleSeal()">{{ sealing ? '正在封缄…' : pending ? '重试并确认封缄' : '盖章封缄' }}</button></footer>
+        <footer><small>封缄后不可修改</small><button class="btn btn--primary dock__seal" :disabled="sealing" @click="handleSeal()"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M7 17c0-3 3-3 3-6 0-1-2-2-2-5a4 4 0 0 1 8 0c0 3-2 4-2 5 0 3 3 3 3 6H7zM5 17h14v4H5zM8 23h8"/></svg>{{ sealing ? '正在封缄…'  : pending ? '重试并确认封缄' : '盖章封缄' }}</button></footer>
         <nav class="write-actions" aria-label="写信选项">
           <RouterLink to="/">回到首页</RouterLink>
           <button class="text-action" :disabled="sealing || !!pending" @click="saveAndLeave">暂存离开 <ArrowIcon :size="14"/></button>
@@ -334,44 +340,64 @@ async function handleSeal(confirmed = false) {
 </template>
 
 <style scoped lang="scss">
-.write { max-width:76rem; margin:auto; padding:0 var(--page-gutter) 3rem; }
-.text-action,.proof__meta,.manuscript,footer { display:flex; align-items:center; gap:.85rem; }
-.statusbar__save { margin-left:auto; font-size:.8rem; color:var(--ink-secondary); }
-.text-action,.proof__meta button { background:none; border:0; padding:.5rem 0; color:var(--accent-seal); }
-.workbench { margin:clamp(1.5rem,4vw,3rem) 0; display:grid; grid-template-columns:1fr 1.15fr; align-items:start; gap:clamp(1.5rem,4vw,4rem); }
-.proof { padding:clamp(1.25rem,3vw,2.5rem); text-align:center; border:1px solid #334b40; background:#263e35 url('../assets/paper-grain.png'); color:#efe7d2; box-shadow:inset 0 0 0 7px #263e35,inset 0 0 0 8px #9d9c7d; }
-.proof__meta { justify-content:space-between; margin-bottom:1.75rem; border-bottom:1px solid #718070; font-size:.8rem; letter-spacing:.12em; }
-.proof__meta button { color:#eee5d1; font-family:var(--font-mono); }
-.proof h2 { margin:1.6rem 0 .4rem; color:inherit; }
-.proof p { margin-bottom:1.15rem; font-size:.85rem; }
-.register { min-width:0; background:var(--bg-paper) url('../assets/paper-grain.png'); border-block:3px double var(--foil-highlight); padding:clamp(1rem,3vw,2.1rem); }
-.register h1 { font-size:clamp(1.75rem,3vw,2.4rem); margin-bottom:1.4rem; }
-.fields { border:0; padding:0; display:grid; grid-template-columns:1fr 1fr; gap:1.15rem 1rem; min-width:0; }
-.fields label { display:grid; gap:.35rem; min-width:0; font-size:.8rem; color:var(--ink-secondary); }
-.fields input,.fields select,.key input { min-width:0; width:100%; border:0; border-bottom:1px solid var(--foil-highlight); background:var(--bg-paper-soft); padding:.65rem .5rem; font:1rem var(--font-display); color:var(--ink-primary); border-radius:0; }
-.fields select { border-bottom:3px double var(--accent-seal); color:var(--accent-seal); }
-.manuscript,footer { justify-content:space-between; }
-.manuscript { margin:1.6rem 0; padding:1rem 0; border-block:1px solid var(--border-crease); }
-.manuscript h2 { font-size:1.25rem; }
-small { color:var(--ink-secondary); font-size:.78rem; }
-.delivery { border:0; padding:0; }
-.delivery legend { font:600 1.1rem var(--font-display); margin-bottom:.6rem; }
-.switch { display:inline-flex; align-items:center; padding:.5rem .9rem .5rem 0; gap:.45rem; cursor:pointer; }
-.switch input { accent-color:var(--accent-seal); width:1rem; height:1rem; }
-.key { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:.6rem; margin:.8rem 0; }
-.key input { font: .94rem var(--font-mono); }
-.key button { background:transparent; border:1px solid var(--border-crease); padding:.6rem; }
-.key small { grid-column:1/-1; }
-footer { margin-top:1.2rem; padding-top:1.2rem; border-top:1px dashed var(--foil-highlight); }
-[role=alert] { color:var(--danger); }
-@media(max-width:759px) {
- .workbench { grid-template-columns:1fr; gap:1.25rem; }
- .proof { display:grid; grid-template-columns:minmax(0,1.15fr) 1fr; align-items:center; gap:.45rem 1rem; }
- .proof__meta { grid-column:1/-1; margin-bottom:.45rem; }
- .proof .envelope-preview { grid-row:2/5; }
- .proof h2,.proof p { margin:0; }
- .proof .btn { padding:0 .5rem; font-size:.78rem; }
+.write { max-width:78rem; margin:auto; padding:0 var(--page-gutter) 3rem; }
+.workbench { display:grid; grid-template-columns:minmax(0,.91fr) minmax(0,1.09fr); align-items:start; gap:clamp(1.5rem,4vw,4rem); margin:clamp(1.25rem,4vw,3.5rem) 0; }
+.proof {
+  position:relative; isolation:isolate; padding:clamp(1.5rem,3.3vw,3rem); text-align:center;
+  background:#294339 url('../assets/paper-grain.png'); color:#f0e5cb; border:1px solid #455947;
+  box-shadow:inset 0 0 0 7px #294339,inset 0 0 0 8px #9d9c7d,2px 4px 0 #34382d16;
+  &::before,&::after { content:''; position:absolute; z-index:-1; width:38%; aspect-ratio:1; background:#b9ac86; opacity:.26; mask:url('../assets/ornaments/filigree.png') center/contain; pointer-events:none; }
+  &::before { left:9px;top:9px; } &::after { right:9px;bottom:9px;transform:rotate(180deg); }
+  .envelope-preview { transform:rotate(-2deg); box-shadow:1px 6px 10px #15271f60; }
+  h2 { margin:1.8rem 0 .4rem;color:inherit;font-weight:500;letter-spacing:.12em; }
+  p {margin-bottom:1rem;font-size:.84rem;}
+  .btn {background-color:#e5ddc6;color:#324139; border-color:#a5aa8f;}
 }
-.write-actions { display:flex; justify-content:space-between; gap:1rem; margin-top:1rem; align-items:center; color:var(--accent-seal); }
-.statusbar__save { margin:-.8rem 0 1.2rem; }
+.proof__meta { display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:1.5rem;padding-bottom:.6rem;border-bottom:3px double #84917a;font:.82rem var(--font-display);letter-spacing:.12em; }
+.proof__meta button { background:#20372e url('../assets/paper-grain.png'); color:#e8dec3; border:1px dashed #98a18c; padding:.4rem .65rem; font:.82rem var(--font-mono);letter-spacing:.09em; }
+.register { min-width:0; padding:clamp(1.1rem,3vw,2.5rem); background:var(--bg-paper) url('../assets/paper-grain.png');border-top:4px double var(--ink-primary);border-bottom:3px double var(--foil-highlight);box-shadow:2px 4px 0 #4a443017; }
+.register h1 { font:500 clamp(1.8rem,3vw,2.5rem)/1.2 var(--font-display);letter-spacing:.12em; }
+.statusbar__save {margin:.55rem 0 1.25rem;color:var(--ink-secondary);font-size:.8rem;}
+.fields,.type-settings,.delivery {border:0;padding:0;min-width:0}
+.fields,.type-settings {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem;}
+.fields { border-block:1px solid var(--border-crease);padding:.85rem 0 1.1rem; }
+.fields label {display:grid;gap:.3rem;font:.8rem var(--font-display);color:var(--ink-secondary);}
+.fields label:last-child {grid-column:1/-1;display:flex;align-items:baseline;gap:.8rem;}
+.fields label:last-child input { flex:1; }
+.fields input,.key input { min-width:0;width:100%;background:transparent;color:var(--ink-primary);border:0;border-bottom:1px solid var(--foil-highlight);border-radius:0;padding:.4rem .15rem;font:1rem var(--font-display); }
+.type-settings {margin-top:1.2rem;}
+.format-strip {grid-column:1/-1;}
+.manuscript {display:flex;align-items:center;justify-content:space-between;gap:.6rem;position:relative;margin:1.3rem 0;padding:1rem;border:1px solid var(--border-crease);border-left:3px double var(--accent-seal);background:var(--bg-paper-soft) url('../assets/paper-grain.png');box-shadow:0 3px 0 -1px var(--bg-paper),0 4px 0 -1px var(--border-crease);}
+.manuscript-label {display:flex;align-items:center;gap:.65rem;min-width:0;}
+.manuscript-label svg {color:var(--accent-seal);}
+.manuscript h2 {font-size:1.15rem;}
+small {color:var(--ink-secondary);font-size:.78rem;}
+.delivery legend {font:600 1rem var(--font-display);margin-bottom:.55rem;}
+.switch {display:inline-flex;align-items:center;gap:.5rem;margin:0 .5rem .5rem 0;border:1px solid var(--border-crease);padding:.5rem .7rem;position:relative;cursor:pointer;font-size:.85rem;}
+.switch input {position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer;}
+.switch i {width:.9rem;height:.9rem;border:1px solid var(--foil-highlight);display:grid;place-items:center;}
+.switch input:checked + i {background:var(--accent-seal);border-color:var(--accent-seal);}
+.switch input:checked + i::after {content:'';width:.45rem;height:.25rem;border:solid var(--bg-paper);border-width:0 0 1.5px 1.5px;transform:rotate(-45deg) translateY(-1px);}
+.switch:has(:checked) {border-color:var(--accent-seal);color:var(--accent-seal);}
+.switch:focus-within {outline:2px solid var(--accent-seal);outline-offset:2px;}
+.key {display:grid;grid-template-columns:1fr auto;gap:.55rem;align-items:center;margin:.5rem 0;padding:.9rem;background:var(--bg-paper-soft) url('../assets/paper-grain.png');border-block:1px dashed var(--foil-highlight);}
+.key label,.key small {grid-column:1/-1;}
+.key input {font:.9rem var(--font-mono);}
+footer,.write-actions,.text-action {display:flex;align-items:center;gap:.7rem;}
+footer,.write-actions {justify-content:space-between;}
+footer {margin-top:1rem;padding:1rem 0;border-block:1px solid var(--border-crease);}
+.write-actions {margin-top:.8rem;font-size:.85rem;color:var(--accent-seal);}
+.text-action {padding:.4rem 0;background:transparent;border:0;border-bottom:1px solid var(--foil-highlight);color:inherit;}
+[role=alert] {color:var(--danger);}
+@media(min-width:760px) and (min-height:640px) { .proof {position:sticky;top:1.5rem;} }
+@media(max-width:759px) {
+  .workbench {grid-template-columns:1fr;gap:1rem;}
+  .proof {display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:.45rem 1rem;align-items:center;}
+  .proof__meta {grid-column:1/-1;margin-bottom:.5rem;}
+  .proof .envelope-preview {grid-row:2/5;}
+  .proof h2,.proof p {margin:0;} .proof h2 {font-size:1.25rem;}
+  .proof .btn {min-height:2.5rem;padding:0 .35rem;font-size:.75rem;}
+  .manuscript {padding:.75rem .6rem;} .manuscript .btn {padding:0 .75rem;}
+}
+@media(max-width:375px){.manuscript-label svg{display:none;}}
 </style>

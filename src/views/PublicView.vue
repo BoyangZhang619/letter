@@ -208,8 +208,8 @@ function previewLines(preview: string | null): string[] {
   flex-wrap: wrap;
   align-self: flex-start;
   gap: 0.3rem;
-  padding: 0.3rem;
-  border: 1px solid var(--border-crease);
+  padding: 0.35rem 0;
+  border-block: 3px double var(--border-crease);
   border-radius: var(--radius-md);
   background-color: transparent;
 
@@ -224,7 +224,10 @@ function previewLines(preview: string | null): string[] {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.5rem 0.78rem;
+  padding: 0.6rem 0.78rem;
+  border:1px solid var(--border-crease);
+  background:var(--bg-paper) url('../assets/paper-grain.png');
+  font-family:var(--font-display);
   border-radius: var(--radius-sm);
   font-size: var(--fs-xs);
   letter-spacing: 0.06em;
@@ -243,7 +246,7 @@ function previewLines(preview: string | null): string[] {
   &.is-active {
     color: var(--on-accent, #ffffff);
     background-color: var(--accent-seal);
-    box-shadow: var(--shadow-emboss);
+    box-shadow:inset 0 0 0 2px var(--accent-seal), inset 0 0 0 3px #ffffff60;
 
     .filters__count {
       color: #ffffff;

@@ -114,6 +114,6 @@ textarea,.preview {
   .markdown:not(.reading) .preview,.markdown.reading textarea { display:none; }
   textarea,.preview { padding-bottom:6rem; }
   .floating { display:block; position:absolute; right:1rem; bottom:max(1.2rem,env(safe-area-inset-bottom)); padding:.8rem 1.1rem;
-    touch-action:none; user-select:none; border:3px double var(--bg-paper); background:var(--accent-seal); color:var(--bg-paper); font:600 .9rem var(--font-display); }
+    touch-action:none; user-select:none; border:3px double var(--bg-paper); background:var(--accent-seal) url('../assets/paper-grain.png'); color:var(--bg-paper); font:600 .9rem var(--font-display); }
 }
 </style>

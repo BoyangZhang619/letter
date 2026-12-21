@@ -96,6 +96,10 @@ body {
 // ---------- 按钮 ----------
 
 .btn {
+  position:relative;
+  background-image:url('../paper-grain.png');
+  --button-keyline:color-mix(in srgb,currentColor 30%,transparent);
+  &::before { content:''; position:absolute; inset:3px; border:1px solid var(--button-keyline); pointer-events:none; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -103,8 +107,8 @@ body {
   min-height: 2.85rem;
   padding: 0 1.35rem;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  font-family: var(--font-ui);
+  border-radius: 0;
+  font-family: var(--font-display);
   font-size: var(--fs-sm);
   font-weight: var(--fw-medium);
   letter-spacing: 0.08em;
@@ -136,10 +140,11 @@ body {
   color: var(--on-accent, #ffffff);
   background-color: var(--accent-seal);
   border-color: var(--accent-seal-strong);
-  box-shadow: none;
+  box-shadow: 1px 2px 0 color-mix(in srgb,var(--accent-seal) 22%,transparent);
 
   &:hover:not(:disabled) {
     background-color: var(--accent-seal-strong);
+    --button-keyline:color-mix(in srgb,currentColor 62%,transparent);
   }
 }
 

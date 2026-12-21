@@ -35,7 +35,7 @@ function openEnvelope() {
         <p class="desk-name">信笺</p>
         <h1 id="home-title">写一封<br />安静的信<span>。</span></h1>
         <p>封进纸里，交给想读的人。</p>
-        <RouterLink to="/write" class="write-link">
+        <RouterLink to="/write" class="btn btn--primary write-link">
           <EnvelopeMark :size="19" /> 开始写信 <ArrowIcon :size="17" />
         </RouterLink>
       </div>
@@ -109,22 +109,7 @@ function openEnvelope() {
   }
 }
 
-.write-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 2.8rem;
-  font-size: var(--fs-sm);
-  text-decoration: none;
-  letter-spacing: 0.08em;
-}
-
-.write-link {
-  padding: 0.15rem 1.25rem;
-  background: var(--accent-seal);
-  color: var(--bg-paper);
-  &:hover { background: var(--accent-seal-strong); }
-}
+.write-link { width:fit-content; }
 
 .print {
   position: relative;
@@ -147,7 +132,7 @@ function openEnvelope() {
 .code-row { display:flex; align-items:stretch; margin:.6rem 0; min-width:0; }
 .code-row input { flex:1; min-width:0; border:0; border-block:1px solid var(--foil-highlight); padding:.65rem; background:var(--bg-paper-soft); font:1rem var(--font-mono); letter-spacing:.1em; text-transform:uppercase; }
 .code-row input[aria-invalid=true] { border-color:var(--danger); }
-.tear { display:flex; align-items:center; gap:.5rem; padding:.5rem .9rem; color:var(--bg-paper); background:var(--accent-seal); border:0; border-left:3px dotted var(--bg-paper); font:600 1rem var(--font-display); }
+.tear { display:flex; align-items:center; gap:.5rem; padding:.5rem .9rem; color:var(--bg-paper); background:var(--accent-seal) url('../assets/paper-grain.png'); border:0; border-left:3px dotted var(--bg-paper); font:600 1rem var(--font-display); }
 .tear:hover { transform:rotate(2deg); transform-origin:left center; }
 .hint {font-size:.78rem;} .error {color:var(--danger);}
 .mailbox { display:grid; align-content:center; gap:1.2rem; text-align:center; color:#f4e7c9; text-decoration:none; background:#294a3e url('../assets/paper-grain.png'); outline:1px solid #a59d79; outline-offset:-8px; }
