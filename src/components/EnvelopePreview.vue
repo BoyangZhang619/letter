@@ -10,7 +10,7 @@ defineProps<{ design?: string; decoration?: EnvelopeDecoration; recipient?: stri
     <EnvelopeOrnament :design="design" :finish="finish" :decoration="decoration" />
     <div class="envelope-preview__flap"></div>
     <WaxSeal class="envelope-preview__seal" :encrypted="decoration?.seal ? decoration.seal === 'serpent' : encrypted" :wax-color="decoration?.waxColor" :finish="finish"  />
-    <span class="envelope-preview__address">{{ recipient || '见字如面' }}</span>
+    <span class="envelope-preview__address">{{ recipient || (decoration?.language === 'en' ? 'Dear friend' : '见字如面') }}</span>
     <span class="envelope-preview__stamp"></span>
   </div>
 </template>

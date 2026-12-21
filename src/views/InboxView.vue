@@ -23,6 +23,7 @@ const code = computed(() => normalizeLetterCode(props.letterCode))
 const codeValid = computed(() => isValidLetterCode(props.letterCode))
 
 const letter = ref<LetterRecord | null>(null)
+const english = computed(() => letter.value?.decoration?.language === 'en')
 const loading = ref(true)
 const loadError = ref('')
 /** 仅用于脚手架阶段提示演示加密信件的密钥，联调后随演示样张一并删除 */
@@ -50,7 +51,12 @@ async function saveImage() {
     const width = paper.value.offsetWidth
     const height = paper.value.offsetHeight
     const pixelRatio = Math.min(2, 16384 / Math.max(width,height), Math.sqrt(40_000_000 / (width * height)))
-    const image = await toBlob(paper.value, { pixelRatio, preferredFontFormat:'woff2' })
+    const backgroundColor = getComputedStyle(paper.value).backgroundColor
+    const image = await toBlob(paper.value, {
+      pixelRatio, preferredFontFormat:'woff2', backgroundColor,
+      // Avoid rasterizing the page-wide SVG turbulence filter inside a foreignObject.
+      style: { backgroundImage:'none', backgroundColor, opacity:'1', transform:'none', margin:'0' },
+    })
     if (!image) throw new Error()
     downloadBlob(image, '信笺-' + code.value + '.png')
   } catch {
@@ -60,7 +66,7 @@ async function saveImage() {
 function saveText() {
   if (!content.value || stage.value !== 'opened') return
   const {recipient,body,signature,date} = content.value
-  const text = content.value.format === 'markdown' ? body : [recipient && '致 '+recipient,body,signature,date].filter(Boolean).join('\r\n\r\n')
+  const text = content.value.format === 'markdown' ? body : [recipient && (english.value ? 'To ' : '致 ')+recipient,body,signature,date].filter(Boolean).join('\r\n\r\n')
   downloadBlob(new Blob([content.value.format === 'markdown' ? '' : '\uFEFF',text],{type:'text/plain;charset=utf-8'}),'信笺-'+code.value+'.txt')
 }
 function pressSeal() {
@@ -238,7 +244,7 @@ function focusHeading() {
         <button type="button" :disabled="stage !== 'opened'" @click="saveText">保存信文 <span>{{ stage === 'opened' ? 'TXT' : '拆阅后可用' }}</span></button>
         <p v-if="exportError" role="alert">{{ exportError }}</p>
       </template>
-      <SharePostcard v-if="letter" :code="code" :sealed-at="letter.sealedAt" :design="letter.envelopeDesign" :finish="letter.finish" />
+      <SharePostcard v-if="letter" :english="english" :code="code" :sealed-at="letter.sealedAt" :design="letter.envelopeDesign" :finish="letter.finish" />
     </nav>
 
     <!-- 编号无效 / 演示样张中不存在 -->
@@ -272,11 +278,11 @@ function focusHeading() {
           <Transition name="slip">
           <section v-if="noteOpen" class="key-note" aria-labelledby="key-note-title"
             @keydown.esc="!decrypting && clearNote()">
-            <header><h2 id="key-note-title">启封密笺</h2>
+            <header><h2 id="key-note-title">{{ english ? 'Open your letter' : '启封密笺' }}</h2>
               <button type="button" aria-label="收起纸条" :disabled="decrypting" @click="clearNote()">×</button>
             </header>
               <form class="key-form" novalidate @submit.prevent="verifyAndOpen">
-                <label class="key-form__label" for="inbox-key">解密密钥</label>
+                <label class="key-form__label" for="inbox-key">{{ english ? 'Reading key' : '解密密钥' }}</label>
                 <div class="key-form__row">
                   <div class="key-form__box">
                     <input
@@ -285,7 +291,7 @@ function focusHeading() {
                       class="key-form__input"
                       :type="showKey ? 'text' : 'password'"
                       autocomplete="off"
-                      placeholder="输入写信人设下的密钥"
+                      :placeholder="english ? 'Enter the reading key' : '输入写信人设下的密钥'"
                       :disabled="decrypting"
                       :aria-invalid="decryptError ? 'true' : undefined"
                       aria-describedby="inbox-key-error"
@@ -331,8 +337,8 @@ function focusHeading() {
         <article ref="paper" v-if="stage === 'opened' && content" class="letter paper-card" :style="[envelopeVariables(letter.envelopeDesign),fontStyle(content.fontZh,content.fontEn)]" aria-label="展开的信纸">
           <EnvelopeOrnament class="letter__decoration" :design="letter.envelopeDesign" :decoration="letter.decoration" :finish="letter.finish" />
           <h1 :id="titleId" class="letter__recipient" tabindex="-1">
-            <template v-if="content.recipient">致 <span>{{ content.recipient }}</span></template>
-            <template v-else>展信佳</template>
+            <template v-if="content.recipient">{{ english ? 'Dear' : '致' }} <span>{{ content.recipient }}</span></template>
+            <template v-else>{{ english ? 'Dear friend,' : '展信佳' }}</template>
           </h1>
 
           <div class="letter__paper">

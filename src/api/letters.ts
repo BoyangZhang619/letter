@@ -28,8 +28,8 @@ export async function getLetter(letterCode: string): Promise<LetterRecord> {
   return {
     ...record,
     isEncrypted: record.hasPassword,
-    recipient: plain.recipient || plain.title || '收信人',
-    sender: plain.signature || '佚名',
+    recipient: plain.recipient || plain.title || (record.decoration?.language === 'en' ? 'Reader' : '收信人'),
+    sender: plain.signature || (record.decoration?.language === 'en' ? 'Anonymous' : '佚名'),
   }
 }
 
@@ -53,8 +53,8 @@ export async function listPublicLetters(): Promise<PublicLetterSummary[]> {
     finish: item.finish,
     decoration: item.decoration,
     isEncrypted: item.hasPassword,
-    recipient: item.title || '收信人',
-    sender: item.sender || '佚名',
+    recipient: item.title || (item.decoration?.language === 'en' ? 'Reader' : '收信人'),
+    sender: item.sender || (item.decoration?.language === 'en' ? 'Anonymous' : '佚名'),
     sealedAt: item.sealedAt ?? '',
     preview: item.excerpt,
   }))

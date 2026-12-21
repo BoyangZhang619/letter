@@ -50,7 +50,7 @@ function choose(id:string) {
   width:min(35rem,calc(100% - 2rem));max-height:80dvh;margin:auto;padding:1.3rem;
   color:var(--ink-primary);background:var(--bg-canvas) url('../assets/paper-grain.png');border:3px double var(--foil-highlight)
 }
-.type-drawer::backdrop {background:#24352bd1}
+.type-drawer::backdrop {background:var(--workbench-veil,#24352bd1)}
 header {display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.9rem;padding-bottom:.8rem;border-bottom:1px solid var(--border-crease)}
 header h2 {font-size:1.4rem}
 .type-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem}

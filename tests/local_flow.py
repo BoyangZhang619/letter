@@ -86,6 +86,14 @@ def verify(browser, origin, temp):
     close_editor()
     for encrypted in (False, True):
         page.goto(origin + "/write")
+        if encrypted:
+            page.get_by_role("group",name="信封语言").get_by_role("radio",name="English").check()
+        page.get_by_role("button",name="调衬色").click()
+        tint = page.get_by_role("dialog",name="工作台衬色")
+        tint.get_by_label("衬色 RGB").fill("#514657")
+        tint.get_by_label("衬色 RGB").press("Enter")
+        tint.get_by_role("button",name="应用衬色").click()
+        expect(page.locator(".proof")).to_have_css("background-color", "rgb(81, 70, 87)")
         page.get_by_role("button",name="中文字体：宋体").click()
         page.get_by_role("dialog",name="中文字体").get_by_role("button",name="楷体",exact=True).click()
         page.get_by_role("button",name="英文字体：Georgia").click()
@@ -148,7 +156,7 @@ def verify(browser, origin, temp):
             assert designer.evaluate("el => el.scrollWidth <= el.clientWidth")
         chosen_finish = "gilt" if encrypted else "lace"
         designer.get_by_role("group",name="封缄工艺").get_by_role("radio",name="鎏金角花" if encrypted else "青铜蕾丝").check()
-        designer.get_by_role("group",name="花纹",exact=True).get_by_role("radio",name="海浪").check()
+        designer.get_by_role("group",name="花纹",exact=True).get_by_role("radio",name="折枝梅影").check()
         designer.get_by_role("group",name="泥印图案").get_by_role("radio",name="麦穗").check()
         designer.get_by_label("泥印颜色 RGB").fill("#4c5169")
         designer.get_by_label("泥印颜色 RGB").press("Enter")
@@ -162,7 +170,9 @@ def verify(browser, origin, temp):
             page.get_by_role("button", name="重试并确认封缄").click()
         page.wait_for_url("**/inbox/**")
         saved = page.request.get(page.url.replace("/inbox/", "/api/letters/")).json()
-        assert saved["decoration"] == {"motif": "waves", "seal": "wheat", "waxColor": "#4c5169c8"}
+        expected_decoration = {"motif":"plum","seal":"wheat","waxColor":"#4c5169c8"}
+        if encrypted: expected_decoration["language"] = "en"
+        assert saved["decoration"] == expected_decoration
         assert saved["finish"] == chosen_finish
         assert saved["envelopeDesign"] == design
         changed = {"content": saved["content"], "isPublic": True, "hasPassword": encrypted,
@@ -216,7 +226,14 @@ def verify(browser, origin, temp):
         assert Path(txt.value.path()).read_text(encoding="utf-8-sig") == body
         with reader.expect_download(timeout=30_000) as png:
             reader.get_by_role("button", name="保存信纸").click()
-        pixels = cv2.imread(str(png.value.path()))
+        pixels = cv2.imread(str(png.value.path()), cv2.IMREAD_UNCHANGED)
+        if pixels.shape[2] == 4: assert pixels[:,:,3].min() == 255
+        rgb = pixels[:,:,:3][:,:,::-1].astype("int16")
+        sheet_rgb = (86,46,60) if encrypted else (231,236,223)
+        text_rgb = (246,234,210) if encrypted else (45,70,58)
+        assert (abs(rgb - sheet_rgb).max(axis=2) < 6).mean() > .4, "paper fill missing"
+        assert (abs(rgb - text_rgb).max(axis=2) < 15).sum() > 120, "text ink missing"
+        if encrypted: expect(reader.locator(".letter__recipient")).to_have_text("Dear friend,")
         box = reader.locator(".letter").bounding_box()
         assert abs(pixels.shape[1] - box["width"] * 2) < 4 and pixels.std() > 8
         reader.reload()
@@ -224,6 +241,7 @@ def verify(browser, origin, temp):
         reader.close()
     page.goto(origin + "/public")
     expect(page.locator(".grid .card")).to_have_count(2)
+    expect(page.locator(".card__preview")).to_have_count(0)
     expect(page.locator(".grid")).to_contain_text("寄自 落款测试")
     expect(page.locator(".grid .printed-envelope")).to_have_count(2)
     assert page.locator(".samples li").count() > 0

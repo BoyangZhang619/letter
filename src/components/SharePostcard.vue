@@ -7,7 +7,7 @@ import { getEnvelopeDesign, getFinish } from '@/types/envelope'
 import { formatDotDate } from '@/utils/format'
 import { downloadBlob } from '@/utils/envelopePrint'
 
-const props = defineProps<{ code: string; sealedAt: string | null; design?: string; finish?: string }>()
+const props = defineProps<{ code: string; sealedAt: string | null; design?: string; finish?: string; english?: boolean }>()
 const router = useRouter()
 const busy = ref(false)
 const error = ref('')
@@ -122,7 +122,7 @@ async function download() {
     ctx.fillText(design.name + ' · ' + getFinish(props.finish).label, 240, 87)
     ctx.fillStyle = design.ink
     ctx.font = '26px "Songti SC", SimSun, serif'
-    ctx.fillText('扫码拆信', 720, 135)
+    ctx.fillText(props.english ? 'Scan to open' : '扫码拆信', 720, 135)
     const count = qr.getModuleCount()
     const quiet = 6
     const cell = Math.floor(324 / (count + quiet * 2))
@@ -152,7 +152,7 @@ async function download() {
     ctx.fillText(url.host, 64, 624, 590)
     if (props.sealedAt) {
       ctx.textAlign = 'right'
-      ctx.fillText('封缄于 ' + formatDotDate(props.sealedAt), 1016, 624)
+      ctx.fillText((props.english ? 'Sealed ' : '封缄于 ') + formatDotDate(props.sealedAt), 1016, 624)
     }
     const blob = await new Promise<Blob>((resolve, reject) =>
       canvas.toBlob(value => value ? resolve(value) : reject(new Error()), 'image/png'))

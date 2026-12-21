@@ -49,9 +49,10 @@ export function getFinish(value?: string) {
   return FINISHES.find(item => item.id === value) ?? FINISHES[0]
 }
 
-export const MOTIFS = { rosette:'团花', botanical:'枝叶', stars:'星轨', waves:'海浪', deco:'几何角花' } as const
+export const MOTIFS = { rosette:'团花', botanical:'枝叶', stars:'星轨', waves:'海浪', deco:'几何角花', ginkgo:'银杏扇叶', lattice:'菱花窗格', plum:'折枝梅影', compass:'航海罗盘' } as const
 export const SEALS = { wheat:'麦穗', serpent:'盘蛇' } as const
 export type EnvelopeDecoration = {
+  language?: 'zh' | 'en'
   motif?: keyof typeof MOTIFS
   seal?: keyof typeof SEALS
   motifColor?: string
@@ -60,7 +61,8 @@ export type EnvelopeDecoration = {
 
 export function readDecoration(raw: unknown): EnvelopeDecoration | null {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null
-  const { motif, seal, motifColor, waxColor } = raw as Record<string, unknown>
+  const { language, motif, seal, motifColor, waxColor } = raw as Record<string, unknown>
+  if (language !== undefined && language !== 'en' && language !== 'zh') return null
   if (motif !== undefined && (typeof motif !== 'string' || !Object.hasOwn(MOTIFS, motif))) return null
   if (seal !== undefined && (typeof seal !== 'string' || !Object.hasOwn(SEALS, seal))) return null
   for (const color of [motifColor, waxColor]) {
@@ -68,6 +70,7 @@ export function readDecoration(raw: unknown): EnvelopeDecoration | null {
     if (typeof color !== 'string' || !/^#[0-9a-f]{8}$/i.test(color)) return null
   }
   return {
+    ...(language === 'en' ? {language} : {}),
     ...(motif !== undefined ? { motif: motif as keyof typeof MOTIFS } : {}),
     ...(seal !== undefined ? { seal: seal as keyof typeof SEALS } : {}),
     ...(motifColor !== undefined ? { motifColor: (motifColor as string).toLowerCase() } : {}),

@@ -10,13 +10,15 @@ defineEmits<{ open: [] }>()
 const canvas = ref<HTMLCanvasElement>()
 const seal = ref<HTMLElement>()
 const theme = computed(() => getEnvelopeDesign(props.design))
+const english = computed(() => props.decoration?.language === 'en')
+const address = computed(() => props.encrypted ? (english.value ? 'Private letter' : '密笺') : (english.value ? 'To ' : '致 ') + props.recipient)
 let revision = 0
 async function paint() {
   const version = ++revision
   if (!seal.value || !canvas.value) return
   const svg = seal.value.querySelector('svg')!
-  const image = await drawEnvelope(theme.value, props.finish, props.decoration, svg, props.encrypted ? '密笺' : '致 ' + props.recipient,
-    props.encrypted ? props.code : '寄自 ' + props.sender, props.date ? formatDotDate(props.date) : '')
+  const image = await drawEnvelope(theme.value, props.finish, props.decoration, svg, address.value,
+    props.encrypted ? props.code : (english.value ? 'From ' : '寄自 ') + props.sender, props.date ? formatDotDate(props.date) : '')
   if (version === revision) canvas.value?.getContext('2d')?.drawImage(image, 0, 0)
 }
 onMounted(paint)
@@ -24,7 +26,7 @@ watch(() => ({...props}), paint, {flush:'post'})
 </script>
 <template>
   <div class="printed-envelope" :class="{'is-opening':opening}" :style="envelopeVariables(design)">
-    <canvas ref="canvas" width="1080" height="720" :aria-label="theme.name + ' · ' + (encrypted ? '加密信封' : '致 ' + recipient)" role="img"></canvas>
+    <canvas ref="canvas" width="1080" height="720" :aria-label="theme.name + ' · ' + address" role="img"></canvas>
     <span ref="seal" hidden><WaxSeal :encrypted="decoration?.seal ? decoration.seal === 'serpent' : encrypted" :wax-color="decoration?.waxColor" :finish="finish" /></span>
     <button v-if="interactive" type="button" :disabled="opening" class="seal-hit" :aria-label="encrypted ? '输入密钥拆信' : '拆封阅读'" title="点击蜡印拆信" @click="$emit('open')"></button>
   </div>

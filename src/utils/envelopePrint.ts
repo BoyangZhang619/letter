@@ -7,7 +7,12 @@ import waves from '@/assets/ornaments/waves.png'
 import botanical from '@/assets/ornaments/botanical.png'
 import deco from '@/assets/ornaments/deco.png'
 
-const motifs = { rosette, stars, waves, botanical, deco }
+import ginkgo from '@/assets/ornaments/ginkgo.png'
+import lattice from '@/assets/ornaments/lattice.png'
+import plum from '@/assets/ornaments/plum.png'
+import compass from '@/assets/ornaments/compass.png'
+
+const motifs = { rosette, stars, waves, botanical, deco, ginkgo, lattice, plum, compass }
 const images = new Map<string, Promise<HTMLImageElement>>()
 function image(src:string) {
   let result = images.get(src)

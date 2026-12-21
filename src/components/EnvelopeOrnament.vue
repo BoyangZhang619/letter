@@ -35,7 +35,7 @@ const motif = computed(() => props.decoration?.motif ?? getEnvelopeDesign(props.
     mask-size: contain;
     mask-repeat: no-repeat;
     &:first-child { left: -12%; bottom: -12%; }
-    &:last-child { right: -12%; top: -12%; transform: rotate(180deg); }
+    &:nth-child(2) { right: -12%; top: -12%; transform: rotate(180deg); }
   }
 }
 .envelope-ornament--rosette i { mask-image: url('../assets/engraved-rosette.png'); }
@@ -43,6 +43,10 @@ const motif = computed(() => props.decoration?.motif ?? getEnvelopeDesign(props.
 .envelope-ornament--stars i { mask-image: url('../assets/ornaments/stars.png'); width: 67%; }
 .envelope-ornament--waves i { mask-image: url('../assets/ornaments/waves.png'); width: 55%; }
 .envelope-ornament--deco i { mask-image: url('../assets/ornaments/deco.png'); width: 60%; }
+.envelope-ornament--ginkgo i { mask-image: url('../assets/ornaments/ginkgo.png'); width: 51%; }
+.envelope-ornament--plum i { mask-image: url('../assets/ornaments/plum.png'); width: 51%; }
+.envelope-ornament--lattice i { mask-image: url('../assets/ornaments/lattice.png'); width: 51%; }
+.envelope-ornament--compass i { mask-image: url('../assets/ornaments/compass.png'); width: 51%; }
 .envelope-ornament b {
   position: absolute; width: 18%; aspect-ratio: 1; background: var(--accent-seal);
   mask: url('../assets/ornaments/filigree.png') left top / contain no-repeat;

@@ -59,10 +59,6 @@ function cardTilt(code: string): string {
   return `${(((seedFromCode(code) % 5) - 2) * 0.28).toFixed(2)}deg`
 }
 
-function previewLines(preview: string | null): string[] {
-  if (!preview) return []
-  return preview.split('\n').slice(0, 2)
-}
 </script>
 
 <template>
@@ -112,20 +108,10 @@ function previewLines(preview: string | null): string[] {
       >
         <PrintedEnvelope :design="item.envelopeDesign" :decoration="item.decoration" :finish="item.finish" :encrypted="item.isEncrypted"
           :recipient="item.recipient" :sender="item.sender" :date="item.sealedAt" :code="item.letterCode" />
-        <span v-if="!item.isEncrypted" class="card__sender">寄自 {{ item.sender }}</span>
+        <span v-if="!item.isEncrypted" class="card__sender">{{ item.decoration?.language === 'en' ? 'From' : '寄自' }} {{ item.sender }}</span>
         <!-- 加密公开信：仅显示锁徽章，不暴露任何预览 -->
         <div v-if="item.isEncrypted" class="card__locked">
           <p class="card__locked-text">内容已加密封存，凭密钥拆阅。</p>
-        </div>
-
-        <!-- 明文公开信：显示正文前两行预览 -->
-        <div v-else class="card__preview">
-          <template v-if="previewLines(item.preview).length">
-            <p v-for="(line, index) in previewLines(item.preview)" :key="index" class="card__preview-line">
-              {{ line }}
-            </p>
-          </template>
-          <p v-else class="card__preview-line card__preview-line--empty">（信纸上没有留下文字）</p>
         </div>
 
         <div class="card__foot">
@@ -337,29 +323,6 @@ function previewLines(preview: string | null): string[] {
   font-size: var(--fs-sm);
   letter-spacing: 0.04em;
   color: var(--ink-secondary);
-}
-
-.card__preview {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.35rem;
-  min-height: 3.5rem;
-}
-
-.card__preview-line {
-  margin: 0;
-  overflow: hidden;
-  font-family: var(--font-display);
-  font-size: var(--fs-sm);
-  line-height: 1.75;
-  color: var(--ink-primary);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-
-  &--empty {
-    color: var(--ink-faint);
-  }
 }
 
 .card__locked {

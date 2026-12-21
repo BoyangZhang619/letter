@@ -42,7 +42,7 @@ function close() {
           <PrintChoices v-model="custom.seal" label="泥印图案" :choices="sealOptions"/>
           <InkMixer v-model="custom.motifColor" label="花纹颜色" :fallback="getEnvelopeDesign(selected).accent"/>
           <InkMixer v-model="custom.waxColor" label="泥印颜色" :fallback="getFinish(finish).wax"/>
-          <button class="btn btn--ghost btn--sm" type="button" @click="custom = {}">恢复默认纹样与颜色</button>
+          <button class="btn btn--ghost btn--sm" type="button" @click="custom = {language:custom.language}">恢复默认纹样与颜色</button>
         </div>
       </section>
       <fieldset class="designer__options">
@@ -50,7 +50,7 @@ function close() {
         <label v-for="design in ENVELOPE_DESIGNS" :key="design.id"
           class="designer__option" :class="{ 'is-selected': selected === design.id }">
           <input v-model="selected" type="radio" name="envelope-design" :value="design.id" />
-          <EnvelopePreview :finish="finish" :encrypted="encrypted" :design="design.id" />
+          <EnvelopePreview :finish="finish" :decoration="{language:custom.language}" :encrypted="encrypted" :design="design.id" />
           <span>{{ design.name }}</span>
         </label>
       </fieldset>
@@ -76,7 +76,7 @@ function close() {
   color: var(--ink-primary);
   background: var(--bg-canvas) url('../assets/paper-grain.png');
   overflow: auto;
-  &::backdrop { background: #18231ed4; }
+  &::backdrop { background: var(--workbench-veil,#18231ed4); }
 }
 .designer__header {
   display: flex;

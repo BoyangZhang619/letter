@@ -6,6 +6,7 @@ import { ApiError } from '@/api/client'
 import { sealLetter } from '@/api/letters'
 import EnvelopeDesigner from '@/components/EnvelopeDesigner.vue'
 import { isEnvelopeDesign, isEnvelopeFinish, getEnvelopeDesign, getFinish, type EnvelopeDecoration, type EnvelopeFinish, type EnvelopeDesign } from '@/types/envelope'
+import ProofColor from '@/components/ProofColor.vue'
 import FontSpecimen from '@/components/FontSpecimen.vue'
 import PrintChoices from '@/components/PrintChoices.vue'
 import { fontStyle } from '@/utils/letterFonts'
@@ -41,6 +42,26 @@ const adjusting = ref(false)
 const focusing = ref(false)
 const finish = ref<EnvelopeFinish>('classic')
 const decoration = ref<EnvelopeDecoration>({})
+const language = computed<'zh' | 'en'>({
+  get: () => decoration.value.language ?? 'zh',
+  set: value => { decoration.value = {...decoration.value, language:value} },
+})
+const proofColor = ref('#294339ff')
+try {
+  const stored = localStorage.getItem('letter:workbench-color')
+  if (stored && /^#[a-f0-9]{8}$/i.test(stored)) proofColor.value = stored
+} catch { /* A non-persistent preference still works in this session. */ }
+watch(proofColor, value => {
+  try { localStorage.setItem('letter:workbench-color',value) } catch { /* Storage unavailable. */ }
+})
+const proofInk = computed(() => {
+  const hex = proofColor.value.slice(1)
+  const alpha = parseInt(hex.slice(6),16)/255
+  const channels = [0,2,4].map(i => (parseInt(hex.slice(i,i+2),16)*alpha + 244*(1-alpha))/255)
+  const light = channels.map(c => c <= 0.04045 ? c/12.92 : ((c+.055)/1.055)**2.4)
+  return .2126*light[0]! + .7152*light[1]! + .0722*light[2]! > .32 ? '#242a23' : '#f7eedb'
+})
+
 const isEncrypted = ref(false)
 
 /**
@@ -287,9 +308,10 @@ async function handleSeal(confirmed = false) {
 </script>
 
 <template>
-  <div class="write">
+  <div class="write" :style="{'--workbench-color':proofColor,'--workbench-ink':proofInk,'--workbench-veil':'color-mix(in srgb,'+proofColor+' 80%,transparent)'}">
     <div class="workbench">
       <section class="proof" aria-label="封套预览">
+        <ProofColor v-model="proofColor"/>
         <div class="proof__meta"><span>封套样张</span><button @click="copyCode" :aria-label="copied ? '已复制编号' : '复制编号'">{{ copied ? '已复制' : code }}</button></div>
         <EnvelopePreview :design="envelopeDesign" :decoration="decoration" :finish="finish" :recipient="recipient" :encrypted="isEncrypted"/>
         <h2>{{ getEnvelopeDesign(envelopeDesign).name }}</h2>
@@ -307,6 +329,7 @@ async function handleSeal(confirmed = false) {
         <fieldset class="type-settings" :disabled="sealing || !!pending">
           <FontSpecimen v-model="fontZh" language="zh"/>
           <FontSpecimen v-model="fontEn" language="en"/>
+          <PrintChoices v-model="language" class="format-strip" label="信封语言" :choices="[{value:'zh',label:'中文'}, {value:'en',label:'English'}]"/>
           <PrintChoices v-model="format" class="format-strip" label="正文格式" :choices="[{value:'plain',label:'纯文本'}, {value:'markdown',label:'Markdown'}]"/>
         </fieldset>
         <div class="manuscript">
@@ -344,8 +367,8 @@ async function handleSeal(confirmed = false) {
 .workbench { display:grid; grid-template-columns:minmax(0,.91fr) minmax(0,1.09fr); align-items:start; gap:clamp(1.5rem,4vw,4rem); margin:clamp(1.25rem,4vw,3.5rem) 0; }
 .proof {
   position:relative; isolation:isolate; padding:clamp(1.5rem,3.3vw,3rem); text-align:center;
-  background:#294339 url('../assets/paper-grain.png'); color:#f0e5cb; border:1px solid #455947;
-  box-shadow:inset 0 0 0 7px #294339,inset 0 0 0 8px #9d9c7d,2px 4px 0 #34382d16;
+  background:var(--workbench-color) url('../assets/paper-grain.png'); color:var(--workbench-ink); border:1px solid var(--workbench-color);
+  box-shadow:inset 0 0 0 7px var(--workbench-color),inset 0 0 0 8px #9d9c7d,2px 4px 0 #34382d16;
   &::before,&::after { content:''; position:absolute; z-index:-1; width:38%; aspect-ratio:1; background:#b9ac86; opacity:.26; mask:url('../assets/ornaments/filigree.png') center/contain; pointer-events:none; }
   &::before { left:9px;top:9px; } &::after { right:9px;bottom:9px;transform:rotate(180deg); }
   .envelope-preview { transform:rotate(-2deg); box-shadow:1px 6px 10px #15271f60; }
@@ -392,7 +415,7 @@ footer {margin-top:1rem;padding:1rem 0;border-block:1px solid var(--border-creas
 @media(min-width:760px) and (min-height:640px) { .proof {position:sticky;top:1.5rem;} }
 @media(max-width:759px) {
   .workbench {grid-template-columns:1fr;gap:1rem;}
-  .proof {display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:.45rem 1rem;align-items:center;}
+  .proof {padding-bottom:2.8rem;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:.45rem 1rem;align-items:center;}
   .proof__meta {grid-column:1/-1;margin-bottom:.5rem;}
   .proof .envelope-preview {grid-row:2/5;}
   .proof h2,.proof p {margin:0;} .proof h2 {font-size:1.25rem;}
